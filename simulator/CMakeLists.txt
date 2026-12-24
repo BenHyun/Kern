@@ -152,6 +152,7 @@ set(APP_UTIL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/secure_memory/secure_memory.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/bip39_filter.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/camera_pipeline.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/dice_detect.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/dice_quality.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/estimated_entropy.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/utf8.c
@@ -304,6 +305,7 @@ set(APP_PAGE_SOURCES
     # New mnemonic
     ${APP_PAGES_DIR}/new_mnemonic/new_mnemonic_menu.c
     ${APP_PAGES_DIR}/new_mnemonic/dice_rolls.c
+    ${APP_PAGES_DIR}/new_mnemonic/dice_scan.c
     ${APP_PAGES_DIR}/new_mnemonic/entropy_from_camera.c
     # Home
     ${APP_PAGES_DIR}/home/home.c
@@ -625,4 +627,22 @@ if(NOT APPLE)
     target_link_options(kern_sim_bip_flow PRIVATE -Wl,--wrap=qr_viewer_page_create_with_binary)
     add_test(NAME bip_flow COMMAND kern_sim_bip_flow)
     set_tests_properties(bip_flow PROPERTIES TIMEOUT 30)
+
+    add_executable(kern_sim_dice_scan
+        tests/dice_scan.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_dice_scan PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_dice_scan PRIVATE -UNDEBUG)
+    set(DICE_FIXTURES ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/test/fixtures)
+    # A tall, a square and a landscape panel
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME dice_scan_${panel} COMMAND kern_sim_dice_scan
+            ${DICE_FIXTURES}/dice_overhead.jpg ${DICE_FIXTURES}/dice_overhead.txt ${panel_size})
+        set_tests_properties(dice_scan_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
 endif()
