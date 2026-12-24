@@ -9,55 +9,57 @@
   <a href="ROADMAP.md"><b>Roadmap</b></a>
 </p>
 
-## 이 포크에서 추가한 작업
+## What this fork adds
 
-원본 [odudex/Kern](https://github.com/odudex/Kern)에 아래 기능을 추가하고 있습니다. **코드는 [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7) 브랜치에 있고([PR 3](https://github.com/BenHyun/Kern/pull/3)), 이 `master` 브랜치에는 아직 합치지 않았습니다.** 시험하는 보드는 7인치 Guition JC1060P470C_I_W_Y이고, 빌드 이름은 `guition_7_v3`입니다.
+This fork adds the features below to the original [odudex/Kern](https://github.com/odudex/Kern). **The code is on the [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7) branch ([PR 3](https://github.com/BenHyun/Kern/pull/3)) and has not been merged into `master` yet.** The test board is the 7-inch Guition JC1060P470C_I_W_Y, built as `guition_7_v3`.
 
-| 기능 | 확인 상태 |
+| Feature | Checked |
 |---|---|
-| 7인치 보드 화면, 터치, QR 스캔 | 보드에서 확인 |
-| 주사위 50개 촬영 인식 | 보드에서 확인 |
-| 주사위 하나씩 비교, 점 QR, 금속판, 빈 철판 백업 | 시뮬레이터와 자동 테스트만 확인 |
+| 7-inch board: screen, touch, QR scanning | On the board |
+| Reading 50 dice from one photo | On the board |
+| One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
 
-> 시험용 펌웨어입니다. 실제 자산이 든 지갑에는 쓰지 마세요.
+> This is test firmware. Do not use it for wallets that hold real funds.
 
-### 커밋별 설명
+### Commit by commit
 
-오래된 것부터 차례로 적었습니다. 작업일은 모두 2026-12-24입니다.
+Oldest first. All of this work was done on 2026-12-24.
 
-1. **주사위 50개를 한 번에 찍어 니모닉 만들기** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
-   주사위 화면에 카메라 버튼을 추가했습니다. 흩어지거나 붙어 있는 주사위의 윗면만 골라 읽고, 옆면의 점은 제외합니다. 읽은 숫자는 사진 위에 표시되며 고치거나 지우거나 추가할 수 있습니다. 불확실한 주사위는 주황색입니다. 값을 정렬하지 않고 놓인 순서대로 사용해 무작위성을 유지합니다.<br>
-   주요 파일: `main/utils/dice_detect.c`, `main/pages/new_mnemonic/dice_scan.c`
-2. **7인치 Guition 보드 지원** ([`c2cfd96`](https://github.com/BenHyun/Kern/commit/c2cfd9698c8ee3a07e5f5b5b73918da1771497ba))<br>
-   JC1060P470C_I_W_Y(1024x600)를 새 보드 `guition_7`로 추가했습니다. LCD는 JD9165, 터치는 GT911, 카메라는 OV02C10입니다. 제조사가 LCD를 두 종류 쓰기 때문에 구형 LCD용 `guition_7_old`도 있습니다.<br>
-   주요 파일: `components/guition_7`, `boards.json`
-3. **빌드를 `guition_7_v3`로 제한 (임시)** ([`cefe775`](https://github.com/BenHyun/Kern/commit/cefe7754ac63daff0366c2ee58be5f3dc5dd8fd5))<br>
-   시험용 펌웨어를 빨리 받기 위해 자동 빌드에서 다른 보드를 뺐습니다. `master`에 합치기 전에 되돌려야 합니다.<br>
-   주요 파일: `.github/workflows/test-all-builds.yml`
-4. **7인치 카메라 영상 180도 회전** ([`720f5cf`](https://github.com/BenHyun/Kern/commit/720f5cfbf00b4e74aa86a77d52b990076517db58))<br>
-   화면에 보이는 카메라 영상을 돌렸습니다. QR 인식은 원본 영상을 그대로 씁니다. 이 설정은 638f14e에서 기본값이 꺼짐으로 바뀌었습니다.
-5. **주사위 기능을 7인치 브랜치에 합치기** ([`85844c5`](https://github.com/BenHyun/Kern/commit/85844c5df1ceb28f3e2a42d6ff0492cf6432f9b2))<br>
-   `Dice_Claude` 브랜치의 주사위 인식을 `Guition_7`로 가져온 병합 커밋입니다.
-6. **주사위 사진도 미리보기와 같은 방향으로** ([`da18635`](https://github.com/BenHyun/Kern/commit/da1863500871432b69142989c0c5be35305e9edf))<br>
-   촬영한 주사위 사진이 미리보기와 같은 방향으로 보이도록 맞췄습니다.<br>
-   주요 파일: `main/pages/new_mnemonic/dice_scan.c`
-7. **주사위를 하나씩 비교하며 확인** ([`7671d67`](https://github.com/BenHyun/Kern/commit/7671d6702d51ba8139ef77b18e28912568c45de6))<br>
-   확대한 주사위 사진과 읽은 숫자를 나란히 보여 줍니다. 하나씩 넘기면서 맞는지 확인하고, 다르면 직접 고칠 수 있습니다.<br>
-   주요 파일: `main/pages/new_mnemonic/dice_scan.c`
-8. **카메라 회전 기본값을 꺼짐으로 변경** ([`638f14e`](https://github.com/BenHyun/Kern/commit/638f14ef13e6bf26113f3403dfb987c06d9c75d1))<br>
-   보드에서 방향이 반대로 보여 회전을 껐습니다. 회전은 빌드 옵션으로 남아 있습니다.
-9. **손으로 점을 찍은 QR 읽기** ([`6ec1a48`](https://github.com/BenHyun/Kern/commit/6ec1a48b1d4dd1e50e8444976643dc30b9aadeb3))<br>
-   점 사이가 비어 있어 일반 방식으로 못 읽는 QR을 읽습니다. 점의 위치를 격자에 맞춰 QR로 다시 그린 뒤 해독합니다. 21, 25, 29칸 QR을 지원합니다.<br>
-   주요 파일: `main/qr/dot_qr.c`
-10. **금속판 백업과 카메라 인식** ([`4d3f682`](https://github.com/BenHyun/Kern/commit/4d3f682c15198700f8de4f4b765b60fec95b105d))<br>
-   단어를 1~2048 번호로 바꿔 2진수 점으로 찍는 금속판을 지원합니다. **Back Up > Metal Plate**는 찍을 위치를 보여 주고, **Load Mnemonic > From Metal Plate**는 판을 카메라로 읽어 한 줄씩 비교하고 고치게 합니다.<br>
-   주요 파일: `main/utils/seed_plate.c`, `main/pages/load_mnemonic/plate_scan.c`, `main/pages/home/backup/mnemonic_plate.c`
-11. **숫자 순서가 반대인 금속판 지원** ([`7c156d4`](https://github.com/BenHyun/Kern/commit/7c156d4a25c4edc1186198176bc9aaf160a74eef))<br>
-   왼쪽부터 1~2048 순서인 판도 읽습니다. 단어와 체크섬이 맞는 순서를 고르고, 백업 화면에는 순서를 바꾸는 버튼이 있습니다.<br>
-   주요 파일: `main/utils/seed_plate.c`
-12. **빈 철판용 백업 화면** ([`f49ea51`](https://github.com/BenHyun/Kern/commit/f49ea51e9e5c119f49065601a430e7884cda1bef))<br>
-   **Back Up > Blank Plate**는 칸이 없는 철판에 찍을 점을 보여 줍니다. 위쪽과 왼쪽의 눈금점 25개가 칸 선을 대신합니다. 24단어는 두 판으로 나뉩니다. 카메라로는 아직 읽을 수 없습니다.<br>
-   주요 파일: `main/pages/home/backup/mnemonic_plate.c`, `main/ui/word_grid.c`
+1. **Read 50 dice from one photo to make a mnemonic** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
+   Adds a camera button to the dice page. It reads only the top faces of dice that lie scattered or touch each other, and leaves out the dots on their sides. The numbers are shown on the photo, where each one can be corrected, removed or added; uncertain dice are orange. Rolls are used in the order they lie, never sorted by value, which would lose entropy.<br>
+   Main files: `main/utils/dice_detect.c`, `main/pages/new_mnemonic/dice_scan.c`
+2. **Support the 7-inch Guition board** ([`c2cfd96`](https://github.com/BenHyun/Kern/commit/c2cfd9698c8ee3a07e5f5b5b73918da1771497ba))<br>
+   Adds the JC1060P470C_I_W_Y (1024x600) as the board `guition_7`, with a JD9165 LCD, GT911 touch and an OV02C10 camera. The vendor ships two different LCDs, so `guition_7_old` covers the older one.<br>
+   Main files: `components/guition_7`, `boards.json`
+3. **Build only `guition_7_v3` (temporary)** ([`cefe775`](https://github.com/BenHyun/Kern/commit/cefe7754ac63daff0366c2ee58be5f3dc5dd8fd5))<br>
+   Leaves the other boards out of the automatic builds to get test firmware sooner. To be reverted before merging into `master`.<br>
+   Main files: `.github/workflows/test-all-builds.yml`
+4. **Turn the 7-inch camera picture by 180 degrees** ([`720f5cf`](https://github.com/BenHyun/Kern/commit/720f5cfbf00b4e74aa86a77d52b990076517db58))<br>
+   Rotates the picture shown on the screen. QR codes are still read from the original frame. Commit 638f14e later turned this off by default.<br>
+   Main files: `main/utils/camera_pipeline.c`, `main/Kconfig.projbuild`
+5. **Merge the dice scan into the 7-inch branch** ([`85844c5`](https://github.com/BenHyun/Kern/commit/85844c5df1ceb28f3e2a42d6ff0492cf6432f9b2))<br>
+   Brings the dice reading from the `Dice_Claude` branch into `Guition_7`.
+6. **Turn the dice photo the same way as the preview** ([`da18635`](https://github.com/BenHyun/Kern/commit/da1863500871432b69142989c0c5be35305e9edf))<br>
+   The photo taken of the dice is now shown the same way up as the live preview.<br>
+   Main files: `main/pages/new_mnemonic/dice_scan.c`
+7. **Check the dice one by one** ([`7671d67`](https://github.com/BenHyun/Kern/commit/7671d6702d51ba8139ef77b18e28912568c45de6))<br>
+   Shows each die enlarged from the photo beside the number that was read, to confirm it or correct it by hand before moving to the next.<br>
+   Main files: `main/pages/new_mnemonic/dice_scan.c`
+8. **Turn the camera rotation off by default** ([`638f14e`](https://github.com/BenHyun/Kern/commit/638f14ef13e6bf26113f3403dfb987c06d9c75d1))<br>
+   The rotated picture was the wrong way round on the board. The rotation remains available as a build option.<br>
+   Main files: `main/Kconfig.projbuild`
+9. **Read QR codes marked by hand as dots** ([`6ec1a48`](https://github.com/BenHyun/Kern/commit/6ec1a48b1d4dd1e50e8444976643dc30b9aadeb3))<br>
+   The gaps between the dots keep a normal decoder from finding the code. The dots are fitted to a grid and drawn again as a clean QR code, which is then decoded. Works with codes of 21, 25 and 29 modules a side.<br>
+   Main files: `main/qr/dot_qr.c`
+10. **Back up to and read metal seed plates** ([`4d3f682`](https://github.com/BenHyun/Kern/commit/4d3f682c15198700f8de4f4b765b60fec95b105d))<br>
+   Supports plates that keep each word as a number from 1 to 2048, marked as binary dots. **Back Up > Metal Plate** shows which dots to mark. **Load Mnemonic > From Metal Plate** reads a plate with the camera and lets each row be compared with the photo and corrected.<br>
+   Main files: `main/utils/seed_plate.c`, `main/pages/load_mnemonic/plate_scan.c`, `main/pages/home/backup/mnemonic_plate.c`
+11. **Support metal plates with the columns reversed** ([`7c156d4`](https://github.com/BenHyun/Kern/commit/7c156d4a25c4edc1186198176bc9aaf160a74eef))<br>
+   Also reads plates whose columns run from 1 to 2048. The order in which the words and checksum make sense is chosen, and the backup page has a button to switch the order.<br>
+   Main files: `main/utils/seed_plate.c`
+12. **Backup page for blank plates** ([`f49ea51`](https://github.com/BenHyun/Kern/commit/f49ea51e9e5c119f49065601a430e7884cda1bef))<br>
+   **Back Up > Blank Plate** shows the dots to punch on a plate without squares. 25 guide dots along the top and left edges take the place of the grid lines. 24 words are split over two plates. The camera cannot read this layout yet.<br>
+   Main files: `main/pages/home/backup/mnemonic_plate.c`, `main/ui/word_grid.c`
 
 ---
 
