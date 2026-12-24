@@ -23,8 +23,7 @@ static lv_obj_t *new_mnemonic_menu_screen = NULL;
 static void (*return_callback)(void) = NULL;
 
 static void from_dice_rolls_cb(void);
-static void from_dice_camera_cb(void) { warn_and_launch(launch_dice_camera); }
-
+static void from_dice_camera_cb(void);
 static void from_words_cb(void);
 static void from_camera_cb(void);
 static void back_cb(void);
