@@ -35,25 +35,19 @@ static uint8_t *load(const char *name, int *size) {
   return gray;
 }
 
-/* Rows must read right after `turns` turns, with few squares in doubt. */
-static void test_fixture(const char *name, int rows, int turns) {
+static bool matches(const unsigned *numbers, int rows) {
+  if (plate.rows != rows)
+    return false;
+  for (int r = 0; r < rows; r++)
+    if (seed_plate_number(&plate, r) != numbers[r])
+      return false;
+  return true;
+}
+
+/* The rows must read right in just one of the readings, `turned` or not from
+ * how the plate was held, with few squares in doubt. */
+static void test_fixture(const char *name, bool turned, bool reversed) {
   printf("fixture %s\n", name);
-  int size;
-  uint8_t *gray = load(name, &size);
-  bool found = seed_plate_detect(gray, size, &plate);
-  CHECK(found, "no plate found");
-  stbi_image_free(gray);
-  if (!found)
-    return;
-  CHECK(plate.rows == rows, "%d rows, not %d", plate.rows, rows);
-
-  int around = seed_plate_turns(&plate);
-  CHECK(around == (rows == 12 ? 4 : 2), "%d turns", around);
-  float x, y;
-  seed_plate_position(&plate, 11, 0, &x, &y);
-  for (int i = 0; i < turns; i++)
-    seed_plate_turn(&plate);
-
   char path[128];
   snprintf(path, sizeof(path), "fixtures/%s.txt", name);
   FILE *file = fopen(path, "r");
@@ -61,26 +55,37 @@ static void test_fixture(const char *name, int rows, int turns) {
     printf("cannot open %s\n", path);
     exit(1);
   }
-  int doubts = 0;
-  for (int r = 0; r < plate.rows; r++) {
-    unsigned number;
-    if (fscanf(file, "%u", &number) != 1)
-      number = 9999;
-    CHECK(seed_plate_number(&plate, r) == number, "row %d reads %u, is %u",
-          r + 1, seed_plate_number(&plate, r), number);
-    for (int c = 0; c < SEED_PLATE_BITS; c++)
-      doubts += plate.uncertain[r][c];
-  }
+  unsigned numbers[SEED_PLATE_MAX_ROWS];
+  int rows = 0;
+  while (rows < SEED_PLATE_MAX_ROWS && fscanf(file, "%u", &numbers[rows]) == 1)
+    rows++;
   fclose(file);
-  CHECK(doubts <= 6, "%d squares in doubt", doubts);
 
-  /* All the way round it is back where it was. */
-  for (int i = turns; i < around; i++)
-    seed_plate_turn(&plate);
-  float u, v;
-  seed_plate_position(&plate, 11, 0, &u, &v);
-  CHECK(fabsf(x - u) + fabsf(y - v) < 0.1f,
-        "turned from %.1f,%.1f to %.1f,%.1f", x, y, u, v);
+  int size;
+  uint8_t *gray = load(name, &size);
+  bool found = seed_plate_detect(gray, size, &plate);
+  CHECK(found, "no plate found");
+  stbi_image_free(gray);
+  if (!found)
+    return;
+
+  int right = 0;
+  for (int i = 0; i < seed_plate_readings(&plate); i++) {
+    seed_plate_read(&plate, i);
+    if (!matches(numbers, rows))
+      continue;
+    right++;
+    CHECK(plate.reversed == reversed, "columns the wrong way round");
+    int doubts = 0;
+    for (int r = 0; r < rows; r++)
+      doubts += __builtin_popcount(seed_plate_doubt(&plate, r));
+    CHECK(doubts <= 6, "%d squares in doubt", doubts);
+    float x0, y0, x1, y1;
+    seed_plate_position(&plate, 0, 0, &x0, &y0);
+    seed_plate_position(&plate, 0, (float)(rows - 1), &x1, &y1);
+    CHECK((y1 - y0 > fabsf(x1 - x0)) != turned, "held the wrong way up");
+  }
+  CHECK(right == 1, "right in %d readings", right);
 }
 
 static void test_unmarked(void) {
@@ -117,11 +122,14 @@ static void test_no_plate(void) {
 }
 
 int main(void) {
-  test_fixture("plate_24", 24, 0);
-  test_fixture("plate_24_turned", 24, 1);
-  test_fixture("plate_12_of_24", 24, 0);
-  test_fixture("plate_12_side", 12, 3);
-  test_fixture("plate_13_lines", 13, 0);
+  test_fixture("plate_24", false, false);
+  test_fixture("plate_24_turned", true, false);
+  test_fixture("plate_12_of_24", false, false);
+  test_fixture("plate_12_side", true, false);
+  test_fixture("plate_13_lines", false, false);
+  test_fixture("plate_12_boxed", false, true);
+  test_fixture("plate_12_boxed_side", true, true);
+  test_fixture("plate_12_header", false, true);
   test_unmarked();
   test_no_plate();
   if (failures) {

@@ -13,7 +13,10 @@
 
 #define BITS SEED_PLATE_BITS
 #define MAX_ROWS SEED_PLATE_MAX_ROWS
+#define COLUMNS (BITS + 1) // With one of labels
 #define EROSIONS 5
+#define DOT_EROSIONS 2
+#define DOT_RATIO 0.75f
 #define SEEDS 12
 #define MIN_SQUARES (12 * 12 * 8 / 10)
 #define MIN_SQUARE_PIXELS 12
@@ -35,7 +38,7 @@
 typedef struct {
   blob_grid_t grid;
   uint8_t cells[CELLS][CELLS];
-  float size[MAX_ROWS][BITS];
+  float size[MAX_ROWS][COLUMNS];
 } work_t;
 
 // --- Squares -------------------------------------------------------------
@@ -50,8 +53,10 @@ static bool find_squares(blob_grid_t *g) {
     blob_t b = blob_grid_collect(g, i);
     float w = (float)(b.x1 - b.x0 + 1), h = (float)(b.y1 - b.y0 + 1);
     // A square on its corner fills half of its bounding box.
+    // What fills the queue is a piece of something larger.
     if (b.mass >= MIN_SQUARE_PIXELS && b.mass <= side * side &&
-        b.mass >= 0.35f * w * h && w < 1.8f * h && h < 1.8f * w)
+        b.mass < BLOB_GRID_QUEUE && b.mass >= 0.35f * w * h && w < 1.8f * h &&
+        h < 1.8f * w)
       g->blobs[g->count++] = b;
   }
   if (g->count < MIN_SQUARES)
@@ -60,6 +65,32 @@ static bool find_squares(blob_grid_t *g) {
   int kept = 0;
   for (int i = 0; i < g->count; i++)
     if (g->blobs[i].mass > 0.4f * typical && g->blobs[i].mass < 1.8f * typical)
+      g->blobs[kept++] = g->blobs[i];
+  g->count = kept;
+  return kept >= MIN_SQUARES;
+}
+
+// The dots that some plates have in every square, marked or not, for when the
+// light leaves the squares without an edge on some side.
+static bool find_dots(blob_grid_t *g) {
+  int pixels = g->size * g->size;
+  float side = (float)g->size / 16.0f;
+  g->count = 0;
+  for (int i = 0; i < pixels && g->count < BLOB_GRID_MAX_BLOBS; i++) {
+    if (g->mask[i] != 1)
+      continue;
+    blob_t b = blob_grid_collect(g, i);
+    float w = (float)(b.x1 - b.x0 + 1), h = (float)(b.y1 - b.y0 + 1);
+    if (b.mass >= 3.0f && b.mass <= side * side && b.mass >= 0.5f * w * h &&
+        w < 2.0f * h && h < 2.0f * w)
+      g->blobs[g->count++] = b;
+  }
+  if (g->count < MIN_SQUARES)
+    return false;
+  float typical = blob_grid_typical_mass(g);
+  int kept = 0;
+  for (int i = 0; i < g->count; i++)
+    if (g->blobs[i].mass > 0.03f * typical && g->blobs[i].mass < 8.0f * typical)
       g->blobs[kept++] = g->blobs[i];
   g->count = kept;
   return kept >= MIN_SQUARES;
@@ -77,12 +108,13 @@ static int filled(const work_t *w, int r, int c, int rows, int columns) {
 // The block of squares that has the shape of a plate, with nothing beside it.
 static bool find_block(const work_t *w, int *top, int *left, int *rows,
                        int *columns) {
-  static const int lengths[] = {25, 24, 13, 12};
+  // Rows and columns, with a spare row or with labels
+  static const int shapes[][2] = {{25, 13}, {13, 25}, {25, 12}, {12, 25},
+                                  {24, 12}, {12, 24}, {13, 13}, {13, 12},
+                                  {12, 13}, {12, 12}};
   float best = 0.0f;
-  for (int k = 0; k < 8; k++) {
-    int h = k % 2 ? BITS : lengths[k / 2], v = k % 2 ? lengths[k / 2] : BITS;
-    if (k == 7)
-      continue; // 12 x 12 is the same both ways
+  for (size_t k = 0; k < sizeof(shapes) / sizeof(shapes[0]); k++) {
+    int h = shapes[k][0], v = shapes[k][1];
     for (int r = 0; r + h <= CELLS; r++) {
       for (int c = 0; c + v <= CELLS; c++) {
         // Every edge must be there, and what lies beyond it not.
@@ -95,8 +127,8 @@ static bool find_block(const work_t *w, int *top, int *left, int *rows,
         const int out[4] = {
             filled(w, r - 1, c, 1, v), filled(w, r + h, c, 1, v),
             filled(w, r, c - 1, h, 1), filled(w, r, c + v, h, 1)};
-        if (out[0] * 3 > v || out[1] * 3 > v || out[2] * 3 > h ||
-            out[3] * 3 > h)
+        if (out[0] * 10 >= v * 6 || out[1] * 10 >= v * 6 ||
+            out[2] * 10 >= h * 6 || out[3] * 10 >= h * 6)
           continue;
         float share = (float)filled(w, r, c, h, v) / (float)(h * v);
         if (share < 0.85f || share * (float)(h * v) <= best)
@@ -137,12 +169,13 @@ static bool find_plate(work_t *w, seed_plate_t *plate) {
     // u = left + column, v = top + row; or, for a plate lying on its side,
     // u = left + row, v = bottom - column.
     float u0 = (float)(left - REACH), v0 = (float)(top - REACH);
-    bool lying = columns != BITS;
+    bool lying = columns > rows;
     float uc = lying ? 0 : 1, ur = lying ? 1 : 0;
     float vc = lying ? -1 : 0, vr = lying ? 0 : 1;
     if (lying)
       v0 += (float)(rows - 1);
-    plate->rows = lying ? columns : rows;
+    plate->height = lying ? columns : rows;
+    plate->width = lying ? rows : columns;
     const float *m = back.m;
     const float full[3][3] = {
         {m[0] + seed->x * m[6], m[1] + seed->x * m[7], m[2] + seed->x},
@@ -157,6 +190,15 @@ static bool find_plate(work_t *w, seed_plate_t *plate) {
     return true;
   }
   return false;
+}
+
+// From (column, row) as found
+static void to_frame(const seed_plate_t *plate, float column, float row,
+                     float *x, float *y) {
+  const float *m = plate->to_frame;
+  float w = m[6] * column + m[7] * row + m[8];
+  *x = (m[0] * column + m[1] * row + m[2]) / w;
+  *y = (m[3] * column + m[4] * row + m[5]) / w;
 }
 
 // --- Marks ---------------------------------------------------------------
@@ -176,7 +218,7 @@ static float mark_size(const blob_grid_t *g, const seed_plate_t *plate, int row,
       float dc = ((float)k / (SAMPLES - 1) - 0.5f) * SAMPLED;
       float dr = ((float)i / (SAMPLES - 1) - 0.5f) * SAMPLED;
       float x, y;
-      seed_plate_position(plate, (float)column + dc, (float)row + dr, &x, &y);
+      to_frame(plate, (float)column + dc, (float)row + dr, &x, &y);
       int px = (int)(x + 0.5f), py = (int)(y + 0.5f);
       px = px < 0 ? 0 : px >= g->size ? g->size - 1 : px;
       py = py < 0 ? 0 : py >= g->size ? g->size - 1 : py;
@@ -212,13 +254,19 @@ static int compare_sizes(const void *a, const void *b) {
 
 // Splits the squares into two groups where that leaves each most alike (Otsu).
 static void read_marks(work_t *w, seed_plate_t *plate) {
-  int n = plate->rows * BITS;
-  float sorted[MAX_ROWS * BITS], total = 0.0f;
-  for (int i = 0; i < n; i++) {
-    float size = mark_size(&w->grid, plate, i / BITS, i % BITS);
-    w->size[i / BITS][i % BITS] = size;
-    sorted[i] = size;
-    total += size;
+  int rows = plate->height, columns = plate->width, n = 0;
+  float sorted[MAX_ROWS * COLUMNS], total = 0.0f;
+  for (int r = 0; r < rows; r++) {
+    for (int c = 0; c < columns; c++) {
+      float size = mark_size(&w->grid, plate, r, c);
+      w->size[r][c] = size;
+      // The digits of labels, which may be on any side, are no marks.
+      if (((rows & 1) && (r == 0 || r == rows - 1)) ||
+          ((columns & 1) && (c == 0 || c == columns - 1)))
+        continue;
+      sorted[n++] = size;
+      total += size;
+    }
   }
   qsort(sorted, (size_t)n, sizeof(sorted[0]), compare_sizes);
   float best = -1.0f, low = 0, high = 0, sum = 0.0f;
@@ -235,8 +283,8 @@ static void read_marks(work_t *w, seed_plate_t *plate) {
   secure_memzero(sorted, sizeof(sorted));
   bool any = high - low >= MIN_MARK && high >= 1.7f * low;
   float limit = 0.5f * (low + high), doubt = 0.22f * (high - low);
-  for (int r = 0; r < plate->rows; r++) {
-    for (int c = 0; c < BITS; c++) {
+  for (int r = 0; r < rows; r++) {
+    for (int c = 0; c < columns; c++) {
       plate->marked[r][c] = any && w->size[r][c] > limit;
       plate->uncertain[r][c] = any && fabsf(w->size[r][c] - limit) < doubt;
     }
@@ -280,6 +328,13 @@ static bool detect(const uint8_t *gray, int size, int scale,
         found = find_squares(&w->grid) && find_plate(w, plate);
       }
     }
+    if (!found) {
+      blob_grid_threshold(&w->grid, DOT_RATIO, false);
+      for (int k = 0; k < DOT_EROSIONS && !found; k++) {
+        blob_grid_erode(&w->grid);
+        found = find_dots(&w->grid) && find_plate(w, plate);
+      }
+    }
     if (found)
       read_marks(w, plate);
     blob_grid_free(&w->grid);
@@ -291,73 +346,120 @@ static bool detect(const uint8_t *gray, int size, int scale,
   return found;
 }
 
+// A quarter turn makes rows of the columns, which works if there are 12 or 13.
+static bool can_turn(const seed_plate_t *plate, int turns) {
+  return turns % 2 == 0 || plate->height <= COLUMNS;
+}
+
 bool seed_plate_detect(const uint8_t *gray, int size, seed_plate_t *plate) {
   if (!gray || !plate || size < 1)
     return false;
   secure_memzero(plate, sizeof(*plate));
   if (!detect(gray, size, 1, plate) && !detect(gray, size, 2, plate))
     return false;
-  int best = 0, turns = seed_plate_turns(plate);
-  float steepest = 0.0f;
-  for (int i = 0; i < turns; i++) {
+  float steepest = -INFINITY;
+  for (int turns = 0; turns < 4; turns++) {
+    if (!can_turn(plate, turns))
+      continue;
     float x0, y0, x1, y1;
+    plate->turns = turns;
     seed_plate_position(plate, 0, 0, &x0, &y0);
-    seed_plate_position(plate, 0, (float)(plate->rows - 1), &x1, &y1);
+    seed_plate_position(plate, 0, BITS - 1, &x1, &y1);
     float down = (y1 - y0) / hypotf(x1 - x0, y1 - y0);
-    if (i == 0 || down > steepest) {
+    if (down > steepest) {
       steepest = down;
-      best = i;
+      plate->first_turns = turns;
     }
-    seed_plate_turn(plate);
   }
-  for (int i = 0; i < best; i++)
-    seed_plate_turn(plate);
+  seed_plate_read(plate, 0);
   return true;
 }
 
-int seed_plate_turns(const seed_plate_t *plate) {
-  return plate->rows == BITS ? 4 : 2;
+// Selects reading number `wanted`, or counts them all if it is negative.
+static int select_reading(seed_plate_t *plate, int wanted) {
+  static const int order[] = {0, 2, 1, 3};
+  int count = 0;
+  for (int reversed = 0; reversed < 2; reversed++) {
+    for (int i = 0; i < 4; i++) {
+      int turns = (plate->first_turns + order[i]) % 4;
+      if (!can_turn(plate, turns))
+        continue;
+      int height = turns % 2 ? plate->width : plate->height;
+      int width = turns % 2 ? plate->height : plate->width;
+      int extra = height % BITS; // A spare row, or one of labels
+      // With labels beside the rows, the extra one has those of the columns.
+      for (int labels = extra && width > BITS ? 1 : 0; labels <= extra;
+           labels++) {
+        if (count++ != wanted)
+          continue;
+        plate->turns = turns;
+        plate->reversed = reversed;
+        plate->label_row = labels;
+        plate->label_column = width - BITS;
+        plate->rows = height - labels;
+        return count;
+      }
+    }
+  }
+  return count;
 }
 
-void seed_plate_turn(seed_plate_t *plate) {
-  seed_plate_t old = *plate;
-  int rows = plate->rows;
-  bool quarter = rows == BITS;
-  for (int r = 0; r < rows; r++) {
-    for (int c = 0; c < BITS; c++) {
-      int from_c = quarter ? r : BITS - 1 - c;
-      int from_r = quarter ? BITS - 1 - c : rows - 1 - r;
-      plate->marked[r][c] = old.marked[from_r][from_c];
-      plate->uncertain[r][c] = old.uncertain[from_r][from_c];
-    }
+int seed_plate_readings(const seed_plate_t *plate) {
+  seed_plate_t copy = {.height = plate->height, .width = plate->width};
+  return select_reading(&copy, -1);
+}
+
+void seed_plate_read(seed_plate_t *plate, int reading) {
+  select_reading(plate, reading);
+}
+
+// From (column, row) of the reading to those as found
+static void find_square(const seed_plate_t *plate, float *column, float *row) {
+  float c = *column + (float)plate->label_column;
+  float r = *row + (float)plate->label_row;
+  float right = (float)(plate->width - 1), bottom = (float)(plate->height - 1);
+  switch (plate->turns) {
+  case 0:
+    *column = c;
+    *row = r;
+    break;
+  case 1:
+    *column = r;
+    *row = bottom - c;
+    break;
+  case 2:
+    *column = right - c;
+    *row = bottom - r;
+    break;
+  default:
+    *column = right - r;
+    *row = c;
+    break;
   }
-  for (int i = 0; i < 3; i++) {
-    const float *f = &old.to_frame[3 * i];
-    float *t = &plate->to_frame[3 * i];
-    if (quarter) {
-      t[0] = -f[1];
-      t[1] = f[0];
-      t[2] = f[1] * (BITS - 1) + f[2];
-    } else {
-      t[0] = -f[0];
-      t[1] = -f[1];
-      t[2] = f[0] * (BITS - 1) + f[1] * (float)(rows - 1) + f[2];
-    }
+}
+
+static uint16_t to_bits(const seed_plate_t *plate,
+                        const bool squares[MAX_ROWS][COLUMNS], int row) {
+  uint16_t bits = 0;
+  for (int i = 0; i < BITS; i++) {
+    float c = (float)i, r = (float)row;
+    find_square(plate, &c, &r);
+    if (squares[(int)r][(int)c])
+      bits |= (uint16_t)(1u << (plate->reversed ? i : BITS - 1 - i));
   }
-  secure_memzero(&old, sizeof(old));
+  return bits;
 }
 
 uint16_t seed_plate_number(const seed_plate_t *plate, int row) {
-  uint16_t number = 0;
-  for (int c = 0; c < BITS; c++)
-    number = (uint16_t)(number << 1 | plate->marked[row][c]);
-  return number;
+  return to_bits(plate, plate->marked, row);
+}
+
+uint16_t seed_plate_doubt(const seed_plate_t *plate, int row) {
+  return to_bits(plate, plate->uncertain, row);
 }
 
 void seed_plate_position(const seed_plate_t *plate, float column, float row,
                          float *x, float *y) {
-  const float *m = plate->to_frame;
-  float w = m[6] * column + m[7] * row + m[8];
-  *x = (m[0] * column + m[1] * row + m[2]) / w;
-  *y = (m[3] * column + m[4] * row + m[5]) / w;
+  find_square(plate, &column, &row);
+  to_frame(plate, column, row, x, y);
 }

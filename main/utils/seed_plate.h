@@ -5,9 +5,10 @@
 #include <stdint.h>
 
 // Reads the metal plates that keep a mnemonic as numbers: one row a word, one
-// column a power of two from 2048 to 1, and a mark in each square that adds to
-// the word's number, 1 to 2048. The squares have a small dot to begin with, and
-// a mark is a clearly larger one, so marks are told by comparing all squares.
+// column a power of two from 2048 to 1 or back, and a mark in each square that
+// adds to the word's number, 1 to 2048. The squares have a small dot to begin
+// with, and a mark is a clearly larger one, so marks are told by comparing all
+// squares.
 //
 // Pure C with no ESP-IDF or LVGL dependency, so the host tests run exactly what
 // the device runs.
@@ -16,29 +17,38 @@
 #define SEED_PLATE_MAX_ROWS 25 // 24 words, and one for the owner's use
 
 typedef struct {
-  int rows; // 12 or 24 words, plus one on plates that have a spare row
-  bool marked[SEED_PLATE_MAX_ROWS][SEED_PLATE_BITS];
-  bool uncertain[SEED_PLATE_MAX_ROWS][SEED_PLATE_BITS];
-  // From (column, row) to frame pixels
-  float to_frame[9];
+  // Of the current reading
+  int rows;      // 12 or 24 words, plus one on plates that have a spare row
+  bool reversed; // Columns go from 1 to 2048
+
+  // As found in the frame, upright or on its left side
+  int height, width; // Squares, some of which may hold labels
+  bool marked[SEED_PLATE_MAX_ROWS][SEED_PLATE_BITS + 1];
+  bool uncertain[SEED_PLATE_MAX_ROWS][SEED_PLATE_BITS + 1];
+  float to_frame[9];                  // From (column, row) to frame pixels
+  int first_turns;                    // To be most upright
+  int turns, label_row, label_column; // Of the current reading
 } seed_plate_t;
 
 // Finds the plate in a square grayscale frame. Its squares must be in view, all
-// of them. The frame may be turned any way. Which end is up cannot be seen from
-// the squares: the plate is read the way it is most upright in the frame, and
-// the caller tries seed_plate_turn() until the words make sense. Returns false
-// if there is no plate or memory.
+// of them. The frame may be turned any way. Returns false if there is no plate
+// or memory.
 bool seed_plate_detect(const uint8_t *gray, int size, seed_plate_t *plate);
 
-// Reads the plate the other way up. After two turns, or four for a plate as
-// wide as it is high, it is back as it was.
-void seed_plate_turn(seed_plate_t *plate);
-int seed_plate_turns(const seed_plate_t *plate);
+// Which end is up, whether the columns go from 2048 to 1 or back, and whether
+// the first row and column hold labels cannot be told from the squares. These
+// are the ways to read them, likely ones first: the caller finds the one in
+// which the words make sense. Detecting selects the first.
+int seed_plate_readings(const seed_plate_t *plate);
+void seed_plate_read(seed_plate_t *plate, int reading);
 
 // 0 to 4095. A word has 1 to 2048.
 uint16_t seed_plate_number(const seed_plate_t *plate, int row);
+// The squares of a row that are hard to call, as the bits of its number.
+uint16_t seed_plate_doubt(const seed_plate_t *plate, int row);
 
-// Where a square's centre is in the frame. Fractions give the places between.
+// Where a square's centre is in the frame, with columns from left to right.
+// Fractions give the places between.
 void seed_plate_position(const seed_plate_t *plate, float column, float row,
                          float *x, float *y);
 

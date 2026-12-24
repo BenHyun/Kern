@@ -18,6 +18,8 @@ static struct {
   void (*return_callback)(void);
   word_grid_row_t rows[WORD_GRID_MAX_WORDS];
   int selected;
+  lv_obj_t *order;
+  bool reversed;
 } s;
 
 static void back_cb(lv_event_t *e) {
@@ -39,6 +41,19 @@ static uint16_t number_of(const char *word) {
 static void row_tapped_cb(size_t row) {
   s.selected = s.selected == (int)row ? -1 : (int)row;
   word_grid_select(s.grid, s.selected);
+}
+
+// Plates come with their columns either way round.
+static void show_order(void) {
+  lv_label_set_text(s.order,
+                    s.reversed ? "Columns: 1 to 2048" : "Columns: 2048 to 1");
+  word_grid_set_reversed(s.grid, s.reversed);
+}
+
+static void order_cb(lv_event_t *e) {
+  (void)e;
+  s.reversed = !s.reversed;
+  show_order();
 }
 
 static bool read_mnemonic(size_t *count) {
@@ -78,16 +93,32 @@ void mnemonic_plate_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
   int32_t w = theme_screen_width(), h = theme_screen_height();
   int32_t pad = theme_small_padding();
   int32_t top = theme_corner_button_height() + pad;
-  int32_t hint_h = lv_font_get_line_height(theme_font_small()) + pad;
+  int32_t line = lv_font_get_line_height(theme_font_small());
+  int32_t button_h = LV_MIN(theme_button_height(), h / 8);
+  int32_t button_y = h - button_h - pad, hint_y = button_y - line - pad;
   s.grid = word_grid_create(s.screen, s.rows, count, w - 2 * pad,
-                            h - top - hint_h - pad, row_tapped_cb);
-  if (s.grid)
-    lv_obj_set_pos(s.grid, pad, top);
+                            hint_y - top - pad, row_tapped_cb);
+  if (!s.grid) {
+    dialog_show_error_timeout("Not enough memory", return_cb, 0);
+    return;
+  }
+  lv_obj_set_pos(s.grid, pad, top);
 
   lv_obj_t *hint =
       theme_create_label(s.screen, "Tap a row to keep your place", true);
   lv_obj_set_style_text_font(hint, theme_font_small(), 0);
-  lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -pad);
+  lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, hint_y);
+
+  lv_obj_t *button = lv_btn_create(s.screen);
+  theme_apply_touch_button(button, true);
+  lv_obj_set_size(button, LV_MIN(w - 2 * pad, 480), button_h);
+  lv_obj_align(button, LV_ALIGN_BOTTOM_MID, 0, -pad);
+  lv_obj_add_event_cb(button, order_cb, LV_EVENT_CLICKED, NULL);
+  s.order = lv_label_create(button);
+  theme_apply_button_label(s.order, false);
+  lv_obj_set_style_text_font(s.order, theme_font_small(), 0);
+  lv_obj_center(s.order);
+  show_order();
 }
 
 void mnemonic_plate_page_show(void) { ui_show(s.screen); }

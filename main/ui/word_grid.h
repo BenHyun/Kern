@@ -5,6 +5,7 @@
 #define WORD_GRID_H
 
 #include <lvgl.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -26,6 +27,8 @@ lv_obj_t *word_grid_create(lv_obj_t *parent, const word_grid_row_t *rows,
                            size_t count, int32_t width, int32_t height,
                            void (*tapped_cb)(size_t row));
 void word_grid_refresh(lv_obj_t *grid, size_t count);
+// Shows the columns from 1 to 2048, as some plates have them.
+void word_grid_set_reversed(lv_obj_t *grid, bool reversed);
 // Highlights a row, or none if negative.
 void word_grid_select(lv_obj_t *grid, int row);
 

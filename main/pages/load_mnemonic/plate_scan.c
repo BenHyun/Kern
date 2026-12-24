@@ -41,6 +41,7 @@ static struct {
 
   photo_t photo;
   seed_plate_t plate;
+  int reading_index;
   bool reading; // The worker is running
   volatile bool detect_done;
   volatile bool detect_ok;
@@ -90,9 +91,7 @@ static void take_rows(void) {
   secure_memzero(s.checked, sizeof(s.checked));
   for (size_t i = 0; i < word_rows(); i++) {
     s.rows[i].number = seed_plate_number(&s.plate, (int)i);
-    for (int c = 0; c < BITS; c++)
-      if (s.plate.uncertain[i][c])
-        s.rows[i].doubt |= (uint16_t)(1u << (BITS - 1 - c));
+    s.rows[i].doubt = seed_plate_doubt(&s.plate, (int)i);
   }
   s.count = count_words();
 }
@@ -122,26 +121,40 @@ static bool checksum_ok(void) {
   return ok;
 }
 
-// The squares look the same any way up, but the words make sense only one way.
-static void find_upright(void) {
-  int turns = seed_plate_turns(&s.plate), best = 0;
+static size_t valid_words(void) {
+  size_t n = 0;
+  for (size_t i = 0; i < s.count; i++)
+    n += word_grid_word(s.rows[i].number) != NULL;
+  return n;
+}
+
+static void read_plate(int reading) {
+  s.reading_index = reading;
+  seed_plate_read(&s.plate, reading);
+  take_rows();
+}
+
+// The words make sense in only one of the readings. Returns false if they do in
+// several: upside down with the columns the wrong way round, a plate has the
+// same words in reverse order.
+static bool find_reading(void) {
+  int readings = seed_plate_readings(&s.plate), best = 0, right = 0;
   float best_score = -1.0f;
-  for (int i = 0; i < turns; i++) {
-    take_rows();
-    float score = checksum_ok() ? 100.0f : 0.0f;
-    for (size_t r = 0; r < s.count; r++)
-      if (word_grid_word(s.rows[r].number))
-        score += 48.0f / (float)s.count;
-    // All else being equal, the way it was held, which comes first.
-    if (score > best_score + 0.01f) {
+  for (int i = 0; i < readings; i++) {
+    read_plate(i);
+    float score = (float)valid_words() / (float)s.count;
+    if (checksum_ok()) {
+      score += 1.0f;
+      right++;
+    }
+    // All else being equal, the likely one, which comes first.
+    if (score > best_score + 0.001f) {
       best_score = score;
       best = i;
     }
-    seed_plate_turn(&s.plate);
   }
-  for (int i = 0; i < best; i++)
-    seed_plate_turn(&s.plate);
-  take_rows();
+  read_plate(best);
+  return right <= 1;
 }
 
 static void detect_worker(void) {
@@ -154,12 +167,7 @@ static void detect_worker(void) {
 
 // --- Review --------------------------------------------------------------
 
-static bool all_words(void) {
-  for (size_t i = 0; i < s.count; i++)
-    if (!word_grid_word(s.rows[i].number))
-      return false;
-  return true;
-}
+static bool all_words(void) { return valid_words() == s.count; }
 
 static void enable(lv_obj_t *button, bool enabled) {
   if (enabled)
@@ -191,6 +199,7 @@ static void refresh_review(void) {
              (unsigned)s.count);
   lv_label_set_text(s.hint, text);
   enable(s.use_button, words);
+  word_grid_set_reversed(s.grid, s.plate.reversed);
   word_grid_refresh(s.grid, s.count);
 }
 
@@ -216,8 +225,15 @@ static void open_editor(bool confirmed, void *user_data) {
 }
 
 static void ask_use(void) {
-  dialog_show_confirm("Does every row match the plate?", open_editor, NULL,
-                      DIALOG_STYLE_OVERLAY);
+  // The order of the words is not in the squares, only in the labels.
+  char message[160];
+  snprintf(message, sizeof(message),
+           "Does every row match the plate?\nIts row 1 is \"%s\", and its "
+           "columns go from %s.",
+           word_grid_word(s.rows[0].number),
+           s.plate.reversed ? "1 to 2048" : "2048 to 1");
+  dialog_show_confirm(message, open_editor, NULL, DIALOG_STYLE_OVERLAY);
+  secure_memzero(message, sizeof(message));
 }
 
 static void use_cb(lv_event_t *e) {
@@ -226,10 +242,15 @@ static void use_cb(lv_event_t *e) {
     ask_use();
 }
 
-static void turn_cb(lv_event_t *e) {
+static void order_cb(lv_event_t *e) {
   (void)e;
-  seed_plate_turn(&s.plate);
-  take_rows();
+  // Only to those in which most rows are words.
+  int readings = seed_plate_readings(&s.plate), from = s.reading_index;
+  for (int i = 1; i <= readings; i++) {
+    read_plate((from + i) % readings);
+    if (valid_words() * 4 >= s.count * 3)
+      break;
+  }
   refresh_review();
 }
 
@@ -253,6 +274,11 @@ static void draw_strip(void) {
     }
   }
   lv_obj_invalidate(s.compare.strip);
+}
+
+// The bit of the square or key in this column.
+static uint16_t bit_at(uint32_t column) {
+  return (uint16_t)(1u << (s.plate.reversed ? column : BITS - 1 - column));
 }
 
 static void refresh_compare(void) {
@@ -283,7 +309,7 @@ static void refresh_compare(void) {
   secure_memzero(text, sizeof(text));
 
   for (uint32_t c = 0; c < BITS; c++) {
-    if (row->number >> (BITS - 1 - c) & 1)
+    if (row->number & bit_at(c))
       lv_btnmatrix_set_btn_ctrl(s.compare.keys, c, LV_BTNMATRIX_CTRL_CHECKED);
     else
       lv_btnmatrix_clear_btn_ctrl(s.compare.keys, c, LV_BTNMATRIX_CTRL_CHECKED);
@@ -320,8 +346,8 @@ static void keys_cb(lv_event_t *e) {
   if (c >= BITS)
     return;
   word_grid_row_t *row = &s.rows[s.compare.index];
-  row->number ^= (uint16_t)(1u << (BITS - 1 - c));
-  row->doubt &= (uint16_t)~(1u << (BITS - 1 - c));
+  row->number ^= bit_at(c);
+  row->doubt &= (uint16_t)~bit_at(c);
   s.checked[s.compare.index] = false;
   refresh_compare();
 }
@@ -403,7 +429,7 @@ static void open_compare(size_t index) {
   lv_obj_set_pos(s.compare.strip, x, top);
 
   for (size_t c = 0; c < BITS; c++)
-    key_map[c] = word_grid_weight(c);
+    key_map[c] = word_grid_weight(s.plate.reversed ? BITS - 1 - c : c);
   key_map[BITS] = "";
   s.compare.keys = lv_btnmatrix_create(s.compare.screen);
   lv_btnmatrix_set_map(s.compare.keys, key_map);
@@ -498,7 +524,7 @@ static void show_review(void) {
   s.hint = centred_label(s.screen, theme_font_small(), hint_y);
 
   int32_t unit = (w - 4 * pad) / 4;
-  add_button("Turn", false, pad, button_y, unit, button_h, turn_cb);
+  add_button("Order", false, pad, button_y, unit, button_h, order_cb);
   add_button("Check rows", true, 2 * pad + unit, button_y, 2 * unit, button_h,
              compare_cb);
   s.use_button = add_button(LV_SYMBOL_OK, true, 3 * pad + 3 * unit, button_y,
@@ -530,7 +556,7 @@ static void finish_reading(void) {
                               show_camera, 0);
     return;
   }
-  find_upright();
+  bool sure = find_reading();
   bool marks = false;
   for (size_t i = 0; i < s.count; i++)
     marks |= s.rows[i].number != 0;
@@ -541,6 +567,11 @@ static void finish_reading(void) {
     return;
   }
   show_review();
+  if (!sure)
+    dialog_show_message("Check the order",
+                        "The words also make sense in another order. Compare "
+                        "row 1 and the column numbers with the plate. Order "
+                        "shows the other ways to read it.");
 }
 
 static void timer_cb(lv_timer_t *timer) {
@@ -563,7 +594,7 @@ static void show_camera(void) {
     dialog_show_error_timeout("Failed to start camera", s.return_callback, 0);
 }
 
-static void create_page(lv_obj_t *parent, void (*return_cb)(void),
+static void create_page(lv_obj_t *parent, void (*reorder_cb)(void),
                         void (*success_cb)(void),
                         mnemonic_editor_select_cb_t select_cb,
                         const char *label) {
@@ -571,7 +602,7 @@ static void create_page(lv_obj_t *parent, void (*return_cb)(void),
   if (!parent)
     return;
   secure_memzero(&s, sizeof(s));
-  s.return_callback = return_cb;
+  s.return_callback = reorder_cb;
   s.success_callback = success_cb;
   s.select_callback = select_cb;
   s.action_label = label;
@@ -580,17 +611,17 @@ static void create_page(lv_obj_t *parent, void (*return_cb)(void),
   show_camera();
 }
 
-void plate_scan_page_create(lv_obj_t *parent, void (*return_cb)(void),
+void plate_scan_page_create(lv_obj_t *parent, void (*reorder_cb)(void),
                             void (*success_cb)(void)) {
-  create_page(parent, return_cb, success_cb, NULL, NULL);
+  create_page(parent, reorder_cb, success_cb, NULL, NULL);
 }
 
 void plate_scan_page_create_for_selection(lv_obj_t *parent,
-                                          void (*return_cb)(void),
+                                          void (*reorder_cb)(void),
                                           mnemonic_editor_select_cb_t select_cb,
                                           const char *action_label) {
   if (select_cb)
-    create_page(parent, return_cb, NULL, select_cb, action_label);
+    create_page(parent, reorder_cb, NULL, select_cb, action_label);
 }
 
 void plate_scan_page_show(void) { ui_show(s.screen); }

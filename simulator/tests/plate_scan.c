@@ -163,12 +163,12 @@ int main(int argc, char *argv[]) {
   click("No");
   assert(label("All rows checked"));
 
-  /* Upside down the words make no sense, until it is turned back. */
-  click("Turn");
-  lv_obj_t *use = lv_obj_get_parent(label(LV_SYMBOL_OK));
-  assert(lv_obj_has_state(use, LV_STATE_DISABLED));
-  click("Turn");
-  assert(!lv_obj_has_state(use, LV_STATE_DISABLED));
+  /* The next order that makes words is the reverse one, whose checksum is
+   * wrong. After that comes the right one again. */
+  click("Order");
+  assert(label("Checksum wrong: check the rows"));
+  click("Order");
+  assert(!label("Checksum wrong: check the rows"));
   click(LV_SYMBOL_OK);
   click("Yes");
   expect_editor(WORDS_24);
@@ -179,10 +179,11 @@ int main(int argc, char *argv[]) {
   static const struct {
     const char *name, *words;
     unsigned count;
-  } plates[] = {{"plate_24_turned", WORDS_24, 24},
-                {"plate_12_of_24", WORDS_12, 12},
-                {"plate_12_side", WORDS_12, 12},
-                {"plate_13_lines", WORDS_12, 12}};
+  } plates[] = {
+      {"plate_24_turned", WORDS_24, 24}, {"plate_12_of_24", WORDS_12, 12},
+      {"plate_12_side", WORDS_12, 12},   {"plate_13_lines", WORDS_12, 12},
+      {"plate_12_boxed", WORDS_12, 12},  {"plate_12_boxed_side", WORDS_12, 12},
+      {"plate_12_header", WORDS_12, 12}};
   for (size_t i = 0; i < sizeof(plates) / sizeof(plates[0]); i++) {
     show_plate(fixtures, plates[i].name);
     plate_scan_page_create(lv_screen_active(), returned, returned);
@@ -246,6 +247,9 @@ int main(int argc, char *argv[]) {
   assert(label("Metal Plate"));
   tap(width / 3, height / 2);
   SHOT("backup24");
+  click("Columns: 2048 to 1");
+  SHOT("backup24r");
+  click("Columns: 1 to 2048");
   tap(width / 3, height / 2);
   returns = 0;
   click(LV_SYMBOL_LEFT);

@@ -13,6 +13,7 @@ typedef struct {
   const word_grid_row_t *rows;
   size_t count;
   int selected;
+  bool reversed;
   void (*tapped_cb)(size_t row);
 } grid_t;
 
@@ -105,7 +106,7 @@ static void draw_row(lv_layer_t *layer, const grid_t *g, const layout_t *l,
   box.border_color = selected ? highlight_color() : disabled_color();
   int32_t big = LV_MIN(l->cell, l->row_h) * 5 / 8;
   for (size_t c = 0; c < BITS; c++) {
-    uint16_t bit = (uint16_t)(1u << (BITS - 1 - c));
+    uint16_t bit = (uint16_t)(1u << (g->reversed ? c : BITS - 1 - c));
     bool on = row->number & bit, doubt = row->doubt & bit;
     int32_t cx = x + (int32_t)c * l->cell;
     // Shades of four columns each, to find one's place on the plate.
@@ -158,9 +159,10 @@ static void draw_cb(lv_event_t *e) {
   for (size_t b = 0; b < l.blocks; b++) {
     int32_t x = area.x1 + (int32_t)b * l.block_w + l.block_x;
     for (size_t c = 0; c < BITS; c++)
-      draw_text(layer, weights[c], LV_FONT_DEFAULT, secondary_color(),
-                LV_TEXT_ALIGN_CENTER, x + l.index_w + (int32_t)c * l.cell,
-                area.y1, l.cell, l.top - 4);
+      draw_text(layer, weights[g->reversed ? BITS - 1 - c : c], LV_FONT_DEFAULT,
+                secondary_color(), LV_TEXT_ALIGN_CENTER,
+                x + l.index_w + (int32_t)c * l.cell, area.y1, l.cell,
+                l.top - 4);
     for (size_t r = 0; r < l.per_block && b * l.per_block + r < g->count; r++)
       draw_row(layer, g, &l, b * l.per_block + r, x,
                area.y1 + l.top + (int32_t)r * l.row_h);
@@ -213,6 +215,12 @@ lv_obj_t *word_grid_create(lv_obj_t *parent, const word_grid_row_t *rows,
 void word_grid_refresh(lv_obj_t *grid, size_t count) {
   grid_t *g = lv_obj_get_user_data(grid);
   g->count = count;
+  lv_obj_invalidate(grid);
+}
+
+void word_grid_set_reversed(lv_obj_t *grid, bool reversed) {
+  grid_t *g = lv_obj_get_user_data(grid);
+  g->reversed = reversed;
   lv_obj_invalidate(grid);
 }
 
