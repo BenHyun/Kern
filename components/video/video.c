@@ -31,7 +31,7 @@ static const char *TAG = "video";
 #define OV5647_SCCB_ADDR 0x36
 #define SC2336_SCCB_ADDR 0x30
 #define OV5647_SCCB_FREQ_HZ 100000
-// The guition_43's OV02C10 answers at the OV5647's address. That board builds
+// The Guition boards' OV02C10 answers at the OV5647's address. They build
 // without the OV5647 driver, which is what tells the two apart.
 #if CONFIG_CAMERA_OV5647
 #define OV5647_IN_BUILD 1

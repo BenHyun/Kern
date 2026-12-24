@@ -13,6 +13,8 @@ build_wave_7b/
 build_crowpanel/
 build_p4_pico/
 build_guition_43/
+build_guition_7/
+build_guition_7_old/
 build_*_v3/
 build_wave_7b/
 sdkconfig

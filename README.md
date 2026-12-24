@@ -25,7 +25,7 @@ It signs PSBTs for single-sig, multisig and miniscript policies on both native s
 
 ## Hardware
 
-Kern supports five Waveshare ESP32-P4 boards, one Elecrow CrowPanel board, one Guition board, and the display-less Waveshare ESP32-P4-Pico paired with a Waveshare DSI display:
+Kern supports five Waveshare ESP32-P4 boards, one Elecrow CrowPanel board, two Guition boards, and the display-less Waveshare ESP32-P4-Pico paired with a Waveshare DSI display:
 
 | Board | Display | Touch | Camera |
 |-------|---------|-------|--------|
@@ -37,10 +37,11 @@ Kern supports five Waveshare ESP32-P4 boards, one Elecrow CrowPanel board, one G
 | [CrowPanel Advanced 10.1" ESP32-P4](https://github.com/Elecrow-RD/CrowPanel-Advanced-10.1inch-ESP32-P4-HMI-AI-Display-1024x600-IPS-Touch-Screen) and 7" siblings (`crowpanel`) | 1024x600 MIPI DSI | GT911 | SC2336, included |
 | [ESP32-P4-Pico](https://www.waveshare.com/esp32-p4-pico.htm) (`p4_pico`) with a [5-DSI-TOUCH-A](https://www.waveshare.com/wiki/5-DSI-TOUCH-A) | 720x1280 MIPI DSI, sold separately | GT911, on the display | sold separately, OV5647 |
 | [Guition JC4880P443C_I_W](https://github.com/guitionofficial/P4-series) (`guition_43`) | 480x800 MIPI DSI | GT911 | OV02C10, included |
+| [Guition JC1060P470C_I_W_Y](https://github.com/guitionofficial/P4-series) (`guition_7`) | 1024x600 MIPI DSI | GT911 | OV02C10, included |
 
 ESP32-P4 does not contain radio (WiFi, BLE), but the Touch-LCD, CrowPanel and Guition boards have a radio in a secondary chip (ESP32-C6 mini). The ESP32-P4-Pico has no radio chip at all; it is the first radio-less target. It drives Waveshare's 5-DSI-TOUCH-A, the same HX8394 panel as the ESP32-P4-WiFi6-Touch-LCD-5, over the 22-pin cable included with the display; the display also needs 5 V from the Pico's header.
 
-A MIPI CSI camera module is required for all boards. Kern ships drivers for the OV5647 and SC2336 sensors and probes for whichever one is attached at boot, so either sensor works on any board. The 4B is the one board sold without a camera: pair it with an OV5647 module carrying a DW9714 voice coil motor, which is the only combination that gets autofocus. The Guition board is the exception to the shared drivers: its OV02C10 has a driver of its own, and its image carries only that one. Its camera ships facing the front and has to be turned to face the back; Kern flips the picture to match.
+A MIPI CSI camera module is required for all boards. Kern ships drivers for the OV5647 and SC2336 sensors and probes for whichever one is attached at boot, so either sensor works on any board. The 4B is the one board sold without a camera: pair it with an OV5647 module carrying a DW9714 voice coil motor, which is the only combination that gets autofocus. The Guition boards are the exception to the shared drivers: their OV02C10 has a driver of its own, and their images carry only that one. The `guition_43` camera ships facing the front and has to be turned to face the back; Kern flips the picture to match.
 
 ### Enclosures
 
@@ -88,7 +89,7 @@ git submodule update --init --recursive
 
 ### Building the Project
 
-Build with [just](https://github.com/casey/just) (recommended) or `idf.py` directly. All `just` commands accept a board parameter, one of `wave_4b` (default), `wave_35`, `wave_5`, `wave_43`, `crowpanel`, `wave_7b`, `p4_pico`, or `guition_43`:
+Build with [just](https://github.com/casey/just) (recommended) or `idf.py` directly. All `just` commands accept a board parameter, one of `wave_4b` (default), `wave_35`, `wave_5`, `wave_43`, `crowpanel`, `wave_7b`, `p4_pico`, `guition_43`, or `guition_7`:
 
 ```bash
 just build              # Build for wave_4b (default)
@@ -97,12 +98,15 @@ just build wave_5       # Build for wave_5
 just build wave_43      # Build for wave_43
 just build p4_pico      # Build for the ESP32-P4-Pico + 5-DSI-TOUCH-A
 just build guition_43   # Build for the Guition JC4880P443C_I_W
+just build guition_7    # Build for the Guition JC1060P470C_I_W_Y
 just build crowpanel    # Build for CrowPanel 7" / 10.1"
 just build wave_7b      # Build for wave_7b
 just flash wave_5       # Flash for wave_5
 just monitor            # Serial monitor
 just clean              # Wipe all build_<board> dirs + sdkconfig
 ```
+
+Guition ships the JC1060P470C_I_W_Y with one of two panels that need different init sequences, with no documented way to tell them apart. `guition_7` is for the new one. If its screen stays blank or garbled, build with `sdkconfig.defaults.guition_7_old`, or flash the `firmware-guition_7_old` artifact.
 
 ESP32-P4 chip revision v3.x needs its own image: ESP-IDF builds for either v0.x/v1.x or v3.x silicon, never both. Append `_v3` to any board (`just build wave_43_v3`, `just flash wave_43_v3`) to build with the `sdkconfig.rev3` overlay into `build_<board>_v3/`. The web flasher reads the chip revision on connect and picks the matching build.
 
@@ -129,6 +133,9 @@ idf.py -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.p4_pico' bui
 # guition_43
 idf.py -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.guition_43' build
 
+# guition_7 (guition_7_old for a board with the old panel, see below)
+idf.py -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.guition_7' build
+
 # crowpanel (7" / 10.1")
 idf.py -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.crowpanel' build
 
@@ -151,6 +158,7 @@ just sim wave_5         # Run simulator as wave_5 (720x1280)
 just sim wave_43        # Run simulator as wave_43 (480x800)
 just sim p4_pico        # Run simulator as p4_pico (720x1280)
 just sim guition_43     # Run simulator as guition_43 (480x800)
+just sim guition_7      # Run simulator as guition_7 (1024x600)
 just sim crowpanel      # Run simulator as crowpanel (1024x600)
 just sim wave_7b        # Run simulator as wave_7b (1024x600)
 just sim-build wave_35  # Build only
@@ -264,6 +272,8 @@ Pre-release firmware is provided **for research and testing purposes only**. Any
 | `wave_7b` | Waveshare ESP32-P4-WiFi6-Touch-LCD-7B | 1024x600 MIPI DSI |
 | `p4_pico` | Waveshare ESP32-P4-Pico + 5-DSI-TOUCH-A | 720x1280 MIPI DSI |
 | `guition_43` | Guition JC4880P443C_I_W | 480x800 MIPI DSI |
+| `guition_7` | Guition JC1060P470C_I_W_Y | 1024x600 MIPI DSI |
+| `guition_7_old` | Guition JC1060P470C_I_W_Y with the old panel | 1024x600 MIPI DSI |
 
 ### Requirements
 
