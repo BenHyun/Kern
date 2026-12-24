@@ -8,6 +8,7 @@
 #include "../../ui/word_selector.h"
 #include "../../utils/dice_quality.h"
 #include "../../utils/session_cleanup.h"
+#include "dice_scan.h"
 #include "secure_memory.h"
 #include <lvgl.h>
 #include <stdio.h>
@@ -50,8 +51,24 @@ static void confirm_finish_cb(bool confirmed, void *user_data);
 static void back_btn_cb(lv_event_t *e);
 static void back_confirm_cb(bool confirmed, void *user_data);
 
-static const char *dice_map[] = {
-    "1", "2", "3", "\n", "4", "5", "6", "\n", LV_SYMBOL_BACKSPACE, "Done", ""};
+enum { BTN_BACKSPACE = 6, BTN_SCAN, BTN_DONE };
+static const char *dice_map[] = {"1",
+                                 "2",
+                                 "3",
+                                 "\n",
+                                 "4",
+                                 "5",
+                                 "6",
+                                 "\n",
+                                 LV_SYMBOL_BACKSPACE,
+                                 LV_SYMBOL_IMAGE,
+                                 "Done",
+                                 ""};
+
+// How often each value came up in the last scan, to notice the same throw being
+// photographed twice.
+static uint8_t last_scan[6];
+static bool has_last_scan = false;
 
 static void cleanup_ui(void) {
   ui_delete_obj(&back_btn);
@@ -95,8 +112,9 @@ static void create_dice_input(void) {
   lv_obj_align(dice_btnmatrix, LV_ALIGN_BOTTOM_MID, 0, 0);
   lv_obj_set_size(dice_btnmatrix, LV_PCT(100), LV_PCT(50));
   theme_apply_btnmatrix(dice_btnmatrix);
-  theme_set_btnmatrix_action(dice_btnmatrix, 6);
-  theme_set_btnmatrix_action(dice_btnmatrix, 7);
+  theme_set_btnmatrix_action(dice_btnmatrix, BTN_BACKSPACE);
+  theme_set_btnmatrix_action(dice_btnmatrix, BTN_SCAN);
+  theme_set_btnmatrix_action(dice_btnmatrix, BTN_DONE);
 
   truncate_label = lv_label_create(dice_rolls_screen);
   lv_label_set_text(truncate_label, "...");
@@ -174,20 +192,69 @@ static void update_display(void) {
     lv_obj_align_to(rolls_label, dice_btnmatrix, LV_ALIGN_OUT_TOP_MID, 0, -10);
 
   if (dice_btnmatrix) {
-    // Done button (index 7)
     if (rolls_count >= min_rolls)
-      lv_btnmatrix_clear_btn_ctrl(dice_btnmatrix, 7,
+      lv_btnmatrix_clear_btn_ctrl(dice_btnmatrix, BTN_DONE,
                                   LV_BTNMATRIX_CTRL_DISABLED);
     else
-      lv_btnmatrix_set_btn_ctrl(dice_btnmatrix, 7, LV_BTNMATRIX_CTRL_DISABLED);
+      lv_btnmatrix_set_btn_ctrl(dice_btnmatrix, BTN_DONE,
+                                LV_BTNMATRIX_CTRL_DISABLED);
 
-    // Backspace button (index 6)
     if (rolls_count > 0)
-      lv_btnmatrix_clear_btn_ctrl(dice_btnmatrix, 6,
+      lv_btnmatrix_clear_btn_ctrl(dice_btnmatrix, BTN_BACKSPACE,
                                   LV_BTNMATRIX_CTRL_DISABLED);
     else
-      lv_btnmatrix_set_btn_ctrl(dice_btnmatrix, 6, LV_BTNMATRIX_CTRL_DISABLED);
+      lv_btnmatrix_set_btn_ctrl(dice_btnmatrix, BTN_BACKSPACE,
+                                LV_BTNMATRIX_CTRL_DISABLED);
   }
+}
+
+static void forget_last_scan(void) {
+  secure_memzero(last_scan, sizeof(last_scan));
+  has_last_scan = false;
+}
+
+// True when a scan has the same values as the one before, give or take one die
+// read differently. Fifty fresh rolls seldom do.
+static bool repeats_last_scan(const char *rolls, size_t count) {
+  uint8_t counts[6] = {0};
+  for (size_t i = 0; i < count; i++)
+    counts[rolls[i] - '1']++;
+  int difference = 0;
+  for (int i = 0; i < 6; i++)
+    difference += abs((int)counts[i] - (int)last_scan[i]);
+  bool repeated = has_last_scan && difference <= 2;
+  memcpy(last_scan, counts, sizeof(last_scan));
+  has_last_scan = true;
+  secure_memzero(counts, sizeof(counts));
+  return repeated;
+}
+
+static void return_from_scan_cb(void) {
+  char scanned[MAX_ROLLS + 1];
+  size_t count = dice_scan_get_rolls(scanned, sizeof(scanned));
+  dice_scan_page_destroy();
+  dice_rolls_page_show();
+
+  if (count > (size_t)(MAX_ROLLS - rolls_count)) {
+    dialog_show_error_timeout("Too many rolls", NULL, 0);
+  } else if (count > 0) {
+    memcpy(rolls_string + rolls_count, scanned, count);
+    rolls_count += (int)count;
+    rolls_string[rolls_count] = '\0';
+    update_display();
+    if (repeats_last_scan(scanned, count))
+      dialog_show_message("Same dice?",
+                          "This photo has the same values as the last one. "
+                          "Roll all dice again between photos, or the mnemonic "
+                          "is weaker than it looks.");
+  }
+  secure_memzero(scanned, sizeof(scanned));
+}
+
+static void scan_dice(void) {
+  dice_rolls_page_hide();
+  dice_scan_page_create(lv_screen_active(), return_from_scan_cb);
+  dice_scan_page_show();
 }
 
 static void dice_btnmatrix_event_cb(lv_event_t *e) {
@@ -201,6 +268,8 @@ static void dice_btnmatrix_event_cb(lv_event_t *e) {
   if (strcmp(txt, "Done") == 0) {
     if (rolls_count >= min_rolls)
       show_finish_prompt();
+  } else if (id == BTN_SCAN) {
+    scan_dice();
   } else if (strcmp(txt, LV_SYMBOL_BACKSPACE) == 0) {
     if (rolls_count > 0) {
       rolls_count--;
@@ -291,6 +360,7 @@ static void on_word_count_selected(int word_count) {
   min_rolls = (word_count == 12) ? MIN_ROLLS_12_WORDS : MIN_ROLLS_24_WORDS;
   rolls_count = 0;
   rolls_string[0] = '\0';
+  forget_last_scan();
   create_dice_input();
 }
 
@@ -332,6 +402,7 @@ void dice_rolls_page_destroy(void) {
   ui_delete_obj(&dice_rolls_screen);
 
   secure_memzero(rolls_string, sizeof(rolls_string));
+  forget_last_scan();
   rolls_count = 0;
   total_words = 0;
   min_rolls = 0;
