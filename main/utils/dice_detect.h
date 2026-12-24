@@ -21,6 +21,7 @@ typedef struct {
   float corner[4][2]; // Top face outline, in frame pixels
   uint8_t value;      // 1..6, or 0 when added by hand and not yet set
   bool uncertain;     // Weak evidence: ask the user to look at this one
+  bool checked;       // The user has compared it with the photo
 } dice_detect_die_t;
 
 typedef struct {

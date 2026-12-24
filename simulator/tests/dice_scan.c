@@ -1,5 +1,6 @@
 /* Drive the dice pages as a user does, with a rendered photo as the camera:
- * scan, fix a die, remove one, add one, accept, generate. Public test data. */
+ * scan, fix a die, remove one, add one, go through them one by one, accept,
+ * generate. Public test data. */
 #include "pages/new_mnemonic/dice_scan.h"
 #include "core/crypto_init.h"
 #include "core/dice_mnemonic.h"
@@ -17,6 +18,7 @@
 #include <unistd.h>
 
 enum { KEY_TRASH = 6, KEY_EYE, KEY_OK, KEY_SCAN = 7, KEY_DONE = 8 };
+enum { KEY_PREVIOUS = 6, KEY_DISCARD, KEY_NEXT };
 
 static unsigned returns;
 static lv_point_t touch_point;
@@ -148,6 +150,32 @@ static void scan(void) {
   wait_for("50 dice");
 }
 
+static bool filled(uint32_t key) {
+  return lv_buttonmatrix_has_button_ctrl(keypad(), key,
+                                         LV_BUTTONMATRIX_CTRL_CHECKED);
+}
+
+/* The value the page shows for the die being compared. */
+static unsigned compared(unsigned number, unsigned count) {
+  char text[32];
+  snprintf(text, sizeof(text), "Die %u of %u", number, count);
+  assert(label(text));
+  for (unsigned v = 1; v <= 6; v++) {
+    snprintf(text, sizeof(text), "Reads %u", v);
+    if (label(text)) {
+      for (unsigned k = 1; k <= 6; k++)
+        assert(filled(k - 1) == (k == v));
+      return v;
+    }
+  }
+  assert(label("Pick its value"));
+  return 0;
+}
+
+static void compare_button(void) {
+  click(theme_is_landscape() ? "Check one by one" : "Check\none by\none");
+}
+
 int main(int argc, char *argv[]) {
   assert(argc == 5);
   const char *photo = argv[1], *truth = argv[2];
@@ -197,6 +225,36 @@ int main(int argc, char *argv[]) {
 
   scan();
   assert(!enabled(0) && !enabled(KEY_TRASH) && enabled(KEY_OK));
+  /* Go through the dice one by one: every value turns up once, a correction
+   * stays put until the next key, and leaving loses neither it nor the place. */
+  compare_button();
+  assert(!enabled(KEY_PREVIOUS));
+  unsigned first = compared(1, 50);
+  press(first % 6);
+  assert(compared(1, 50) == first % 6 + 1);
+  press(first - 1);
+  int seen[7] = {0};
+  for (unsigned i = 1; i <= 10; i++) {
+    seen[compared(i, 50)]++;
+    press(KEY_NEXT);
+  }
+  press(KEY_PREVIOUS);
+  compared(10, 50);
+  click(LV_SYMBOL_LEFT);
+  wait_for("10 of 50 checked");
+  compare_button();
+  for (unsigned i = 11; i <= 50; i++) {
+    seen[compared(i, 50)]++;
+    press(KEY_NEXT);
+  }
+  for (int i = 0; i < 50; i++)
+    seen[value[i]]--;
+  for (int i = 0; i < 7; i++)
+    assert(seen[i] == 0);
+  /* The last one leads to the question that accepts them all. */
+  click("No");
+  assert(label("50 of 50 checked"));
+
   /* Give a die another value, then its own back. */
   char reads[16];
   tap_photo(x[7], y[7]);
@@ -218,7 +276,30 @@ int main(int argc, char *argv[]) {
   assert(enabled(KEY_OK));
   press(KEY_EYE);
   press(KEY_EYE);
-  press(KEY_OK);
+
+  /* Remove the last die, which closes the page, and put it back. */
+  compare_button();
+  for (unsigned i = 1; i < 50; i++)
+    press(KEY_NEXT);
+  unsigned last = compared(50, 50);
+  press(KEY_DISCARD);
+  click("No");
+  assert(compared(50, 50) == last);
+  press(KEY_DISCARD);
+  click("Yes");
+  assert(label("49 dice"));
+  for (int i = 0; i < 50 && label("49 dice"); i++) {
+    if (value[i] != last)
+      continue;
+    tap_photo(x[i], y[i]);
+    tap_photo(60.0f, 60.0f); /* No die there: lets go */
+  }
+  assert(label("50 dice"));
+  /* A die without a value holds up the next key. */
+  compare_button();
+  assert(compared(50, 50) == 0 && !enabled(KEY_NEXT));
+  press(last - 1);
+  press(KEY_NEXT);
   click("Yes");
   wait_for("12 Words - 50/50 rolls");
   assert(enabled(KEY_DONE));

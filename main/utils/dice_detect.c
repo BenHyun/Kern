@@ -944,6 +944,7 @@ static void write_result(const ctx_t *ctx, dice_detect_result_t *result) {
     die->x = h->x;
     die->y = h->y;
     die->value = h->value;
+    die->checked = false;
     die->uncertain =
         h->dark > FACE_SURE_DARK ||
         (h->value == 1 && ctx->pips[h->pips[0]].round < ONE_SURE_ROUND);

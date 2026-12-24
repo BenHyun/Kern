@@ -26,7 +26,9 @@ static const char *TAG = "dice_scan";
 #define AE_TARGET 80
 // Edge of a die the user adds before any was found, as a share of the photo
 #define DEFAULT_DIE_DIVISOR 16
-#define MAGNIFIED_EDGES 1.8f // Photo shown around the selected die
+// Photo shown around the selected die, and around the one being compared
+#define MAGNIFIED_EDGES 1.8f
+#define COMPARED_EDGES 2.4f
 
 // Buttons of the review keypad
 enum {
@@ -47,6 +49,21 @@ static const char *const review_map[] = {"1",
                                          LV_SYMBOL_EYE_OPEN,
                                          LV_SYMBOL_OK,
                                          ""};
+
+// Buttons of the keypad that goes through the dice one by one
+enum { KEY_PREVIOUS = 6, KEY_DISCARD = 7, KEY_NEXT = 8 };
+static const char *const compare_map[] = {"1",
+                                          "2",
+                                          "3",
+                                          "\n",
+                                          "4",
+                                          "5",
+                                          "6",
+                                          "\n",
+                                          LV_SYMBOL_LEFT,
+                                          LV_SYMBOL_TRASH,
+                                          LV_SYMBOL_RIGHT,
+                                          ""};
 
 static portMUX_TYPE pool_lock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -100,8 +117,20 @@ static struct {
   lv_obj_t *photo_img;
   lv_obj_t *magnifier;
   lv_obj_t *magnified_img;
+  lv_obj_t *compare_button;
   lv_obj_t *hint;
   lv_obj_t *keypad;
+
+  // Going through the dice one by one, on top of the review
+  struct {
+    lv_obj_t *screen;
+    lv_obj_t *title;
+    lv_obj_t *lens;
+    lv_obj_t *img;
+    lv_obj_t *value;
+    lv_obj_t *keypad;
+    size_t index;
+  } compare;
 } s;
 
 static void show_camera(void);
@@ -329,18 +358,59 @@ static size_t open_questions(void) {
   return n;
 }
 
-static void enable_key(uint32_t id, bool enabled) {
-  if (enabled)
-    lv_btnmatrix_clear_btn_ctrl(s.keypad, id, LV_BTNMATRIX_CTRL_DISABLED);
+static void set_key(lv_obj_t *keypad, uint32_t id, lv_btnmatrix_ctrl_t ctrl,
+                    bool on) {
+  if (on)
+    lv_btnmatrix_set_btn_ctrl(keypad, id, ctrl);
   else
-    lv_btnmatrix_set_btn_ctrl(s.keypad, id, LV_BTNMATRIX_CTRL_DISABLED);
+    lv_btnmatrix_clear_btn_ctrl(keypad, id, ctrl);
+}
+
+static void enable_key(lv_obj_t *keypad, uint32_t id, bool enabled) {
+  set_key(keypad, id, LV_BTNMATRIX_CTRL_DISABLED, !enabled);
+}
+
+static lv_obj_t *create_lens(lv_obj_t *parent, int32_t x, int32_t y,
+                             int32_t size, lv_obj_t **img) {
+  lv_obj_t *lens = lv_obj_create(parent);
+  theme_apply_transparent_container(lens);
+  lv_obj_clear_flag(lens, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_style_pad_all(lens, 0, 0);
+  lv_obj_set_size(lens, size, size);
+  lv_obj_set_pos(lens, x, y);
+  *img = lv_image_create(lens);
+  lv_image_set_src(*img, &s.photo_dsc);
+  lv_image_set_pivot(*img, 0, 0);
+  lv_obj_clear_flag(*img, LV_OBJ_FLAG_CLICKABLE);
+  return lens;
+}
+
+static float lens_zoom(lv_obj_t *lens, const dice_detect_die_t *die,
+                       float edges) {
+  float dx = die->corner[2][0] - die->corner[0][0];
+  float dy = die->corner[2][1] - die->corner[0][1];
+  float around = (LV_ABS(dx) + LV_ABS(dy)) * 0.7f * edges;
+  return around > 1.0f ? (float)lv_obj_get_width(lens) / around : 1.0f;
+}
+
+// Shows a die at full camera resolution, with some of its surroundings.
+static void aim_lens(lv_obj_t *lens, lv_obj_t *img,
+                     const dice_detect_die_t *die, float edges) {
+  float middle = (float)lv_obj_get_width(lens) / 2;
+  float zoom = lens_zoom(lens, die, edges);
+  lv_image_set_scale(img, (uint32_t)(zoom * (float)LV_SCALE_NONE));
+  lv_obj_set_pos(img, (int32_t)(middle - die->x * zoom),
+                 (int32_t)(middle - die->y * zoom));
 }
 
 static void refresh_review(void) {
-  size_t doubtful = 0;
-  for (size_t i = 0; i < s.dice.count; i++)
+  size_t doubtful = 0, checked = 0;
+  for (size_t i = 0; i < s.dice.count; i++) {
     if (s.dice.dice[i].uncertain)
       doubtful++;
+    if (s.dice.dice[i].checked)
+      checked++;
+  }
 
   char text[96];
   snprintf(text, sizeof(text), "%u dice", (unsigned)s.dice.count);
@@ -351,6 +421,9 @@ static void refresh_review(void) {
   if (die) {
     snprintf(text, sizeof(text), die->value ? "Reads %u" : "Pick its value",
              (unsigned)die->value);
+  } else if (checked) {
+    snprintf(text, sizeof(text), "%u of %u checked", (unsigned)checked,
+             (unsigned)s.dice.count);
   } else if (doubtful) {
     snprintf(text, sizeof(text), "Check %u in orange", (unsigned)doubtful);
   } else {
@@ -360,23 +433,20 @@ static void refresh_review(void) {
   secure_memzero(text, sizeof(text));
 
   for (uint32_t id = 0; id <= KEY_REMOVE; id++)
-    enable_key(id, die != NULL);
-  enable_key(KEY_ACCEPT, s.dice.count > 0 && open_questions() == 0);
+    enable_key(s.keypad, id, die != NULL);
+  enable_key(s.keypad, KEY_ACCEPT, s.dice.count > 0 && open_questions() == 0);
 
   if (die) {
-    // Shows the die at full camera resolution, with some of its surroundings.
-    float dx = die->corner[2][0] - die->corner[0][0];
-    float dy = die->corner[2][1] - die->corner[0][1];
-    float around = (LV_ABS(dx) + LV_ABS(dy)) * 0.7f * MAGNIFIED_EDGES;
-    float box = (float)lv_obj_get_width(s.magnifier);
-    float zoom = around > 1.0f ? box / around : 1.0f;
-    lv_image_set_scale(s.magnified_img,
-                       (uint32_t)(zoom * (float)LV_SCALE_NONE));
-    lv_obj_set_pos(s.magnified_img, (int32_t)(box / 2 - die->x * zoom),
-                   (int32_t)(box / 2 - die->y * zoom));
-    ui_show(s.magnified_img);
+    aim_lens(s.magnifier, s.magnified_img, die, MAGNIFIED_EDGES);
+    ui_show(s.magnifier);
+    ui_hide(s.compare_button);
   } else {
-    ui_hide(s.magnified_img);
+    ui_hide(s.magnifier);
+    ui_show(s.compare_button);
+    if (s.dice.count == 0)
+      lv_obj_add_state(s.compare_button, LV_STATE_DISABLED);
+    else
+      lv_obj_clear_state(s.compare_button, LV_STATE_DISABLED);
   }
   lv_obj_invalidate(s.photo_img);
 }
@@ -492,9 +562,156 @@ static void keypad_cb(lv_event_t *e) {
   } else if (id <= KEY_SIX) {
     s.dice.dice[s.selected].value = (uint8_t)(id + 1);
     s.dice.dice[s.selected].uncertain = false;
+    s.dice.dice[s.selected].checked = true;
     s.selected = -1;
   }
   refresh_review();
+}
+
+// --- One by one ----------------------------------------------------------
+
+static void refresh_compare(void) {
+  const dice_detect_die_t *die = &s.dice.dice[s.compare.index];
+  char text[32];
+  snprintf(text, sizeof(text), "Die %u of %u", (unsigned)s.compare.index + 1,
+           (unsigned)s.dice.count);
+  lv_label_set_text(s.compare.title, text);
+  snprintf(text, sizeof(text), die->value ? "Reads %u" : "Pick its value",
+           (unsigned)die->value);
+  lv_label_set_text(s.compare.value, text);
+  secure_memzero(text, sizeof(text));
+
+  // The number read is the one key that is filled in.
+  for (uint32_t id = 0; id <= KEY_SIX; id++)
+    set_key(s.compare.keypad, id, LV_BTNMATRIX_CTRL_CHECKED,
+            die->value == id + 1);
+  enable_key(s.compare.keypad, KEY_PREVIOUS, s.compare.index > 0);
+  enable_key(s.compare.keypad, KEY_NEXT, die->value != 0);
+
+  aim_lens(s.compare.lens, s.compare.img, die, COMPARED_EDGES);
+  lv_obj_invalidate(s.compare.lens);
+}
+
+// Says which die is meant where several touch.
+static void outline_compared(lv_event_t *e) {
+  const dice_detect_die_t *die = &s.dice.dice[s.compare.index];
+  float zoom = lens_zoom(s.compare.lens, die, COMPARED_EDGES);
+  lv_area_t area;
+  lv_obj_get_coords(s.compare.lens, &area);
+  float middle = (float)lv_obj_get_width(s.compare.lens) / 2;
+  lv_draw_line_dsc_t line;
+  lv_draw_line_dsc_init(&line);
+  line.color = highlight_color();
+  line.width = 3;
+  for (int c = 0; c < 4; c++) {
+    const float *p = die->corner[c], *q = die->corner[(c + 1) % 4];
+    line.p1.x = area.x1 + (int32_t)(middle + (p[0] - die->x) * zoom);
+    line.p1.y = area.y1 + (int32_t)(middle + (p[1] - die->y) * zoom);
+    line.p2.x = area.x1 + (int32_t)(middle + (q[0] - die->x) * zoom);
+    line.p2.y = area.y1 + (int32_t)(middle + (q[1] - die->y) * zoom);
+    lv_draw_line(lv_event_get_layer(e), &line);
+  }
+}
+
+static void close_compare(void) {
+  ui_delete_obj(&s.compare.screen);
+  secure_memzero(&s.compare, sizeof(s.compare));
+  refresh_review();
+}
+
+static void compare_back_cb(lv_event_t *e) {
+  (void)e;
+  close_compare();
+}
+
+static void discard_cb(bool confirmed, void *user_data) {
+  (void)user_data;
+  if (!confirmed || !s.compare.screen)
+    return;
+  dice_detect_remove(&s.dice, s.compare.index);
+  if (s.compare.index >= s.dice.count)
+    close_compare();
+  else
+    refresh_compare();
+}
+
+static void compare_keypad_cb(lv_event_t *e) {
+  (void)e;
+  uint32_t id = lv_btnmatrix_get_selected_btn(s.compare.keypad);
+  dice_detect_die_t *die = &s.dice.dice[s.compare.index];
+  if (id <= KEY_SIX) {
+    // Stays on the die, so that the correction is seen before moving on.
+    die->value = (uint8_t)(id + 1);
+    die->uncertain = false;
+  } else if (id == KEY_PREVIOUS && s.compare.index > 0) {
+    s.compare.index--;
+  } else if (id == KEY_DISCARD) {
+    dialog_show_confirm("Remove this one? Do so only if it is not a die.",
+                        discard_cb, NULL, DIALOG_STYLE_OVERLAY);
+    return;
+  } else if (id == KEY_NEXT && die->value != 0) {
+    die->checked = true;
+    die->uncertain = false;
+    if (s.compare.index + 1 == s.dice.count) {
+      close_compare();
+      if (open_questions() == 0)
+        ask_accept();
+      return;
+    }
+    s.compare.index++;
+  } else {
+    return;
+  }
+  refresh_compare();
+}
+
+static void compare_cb(lv_event_t *e) {
+  (void)e;
+  if (s.stage != STAGE_REVIEW || s.compare.screen || s.dice.count == 0)
+    return;
+  s.selected = -1;
+  dice_detect_sort(&s.dice);
+  // Goes on where it was left.
+  size_t first = 0;
+  while (first < s.dice.count && s.dice.dice[first].checked)
+    first++;
+  s.compare.index = first < s.dice.count ? first : 0;
+
+  s.compare.screen = theme_create_page_container(s.screen);
+  s.compare.title = theme_create_page_title(s.compare.screen, "");
+  ui_create_back_button(s.compare.screen, compare_back_cb);
+
+  int32_t w = theme_screen_width(), h = theme_screen_height();
+  int32_t pad = theme_small_padding();
+  int32_t top = theme_corner_button_height() + pad;
+  int32_t line = lv_font_get_line_height(theme_font_medium());
+  bool wide = theme_is_landscape();
+  int32_t size = wide ? LV_MIN(h - top - pad, w / 2)
+                      : LV_MIN(w - 2 * pad, (h - top) * 11 / 20);
+  s.compare.lens = create_lens(s.compare.screen, wide ? pad : (w - size) / 2,
+                               top, size, &s.compare.img);
+  lv_obj_add_event_cb(s.compare.lens, outline_compared, LV_EVENT_DRAW_POST,
+                      NULL);
+
+  int32_t cx = wide ? size + 2 * pad : pad;
+  int32_t cy = wide ? top : top + size + pad;
+  int32_t cw = w - cx - pad;
+  s.compare.value = theme_create_label(s.compare.screen, "", false);
+  lv_obj_set_style_text_font(s.compare.value, theme_font_medium(), 0);
+  lv_obj_set_width(s.compare.value, cw);
+  lv_obj_set_style_text_align(s.compare.value, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_pos(s.compare.value, cx, cy);
+
+  s.compare.keypad = lv_btnmatrix_create(s.compare.screen);
+  lv_btnmatrix_set_map(s.compare.keypad, (const char **)compare_map);
+  theme_apply_btnmatrix(s.compare.keypad);
+  int32_t ky = cy + line + pad;
+  lv_obj_set_pos(s.compare.keypad, cx, ky);
+  lv_obj_set_size(s.compare.keypad, cw, h - ky - pad);
+  lv_obj_add_event_cb(s.compare.keypad, compare_keypad_cb,
+                      LV_EVENT_VALUE_CHANGED, NULL);
+  lv_obj_update_layout(s.compare.screen);
+  refresh_compare();
 }
 
 static void retake_confirm_cb(bool confirmed, void *user_data) {
@@ -511,7 +728,8 @@ static void review_back_cb(lv_event_t *e) {
 
 static void clear_screen(void) {
   s.camera_img = s.title = s.photo_img = s.magnifier = NULL;
-  s.magnified_img = s.hint = s.keypad = NULL;
+  s.magnified_img = s.compare_button = s.hint = s.keypad = NULL;
+  secure_memzero(&s.compare, sizeof(s.compare));
   lv_obj_clean(s.screen);
 }
 
@@ -551,17 +769,22 @@ static void show_review(void) {
   int32_t lens =
       wide ? LV_MIN(cw, ch * 2 / 5) : LV_MIN(cw / 3, ch - line - pad);
 
-  s.magnifier = lv_obj_create(s.screen);
-  theme_apply_transparent_container(s.magnifier);
-  lv_obj_clear_flag(s.magnifier, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_set_style_pad_all(s.magnifier, 0, 0);
-  lv_obj_set_size(s.magnifier, lens, lens);
-  lv_obj_set_pos(s.magnifier, cx, cy);
   s.photo_dsc = image_of(s.photo, s.photo_size);
-  s.magnified_img = lv_image_create(s.magnifier);
-  lv_image_set_src(s.magnified_img, &s.photo_dsc);
-  lv_image_set_pivot(s.magnified_img, 0, 0);
-  lv_obj_clear_flag(s.magnified_img, LV_OBJ_FLAG_CLICKABLE);
+  s.magnifier = create_lens(s.screen, cx, cy, lens, &s.magnified_img);
+
+  // In the lens's place while no die is selected.
+  s.compare_button = lv_btn_create(s.screen);
+  theme_apply_touch_button(s.compare_button, true);
+  lv_obj_set_size(s.compare_button, wide ? cw : lens,
+                  LV_MIN(lens, 2 * theme_button_height()));
+  lv_obj_set_pos(s.compare_button, cx, cy);
+  lv_obj_add_event_cb(s.compare_button, compare_cb, LV_EVENT_CLICKED, NULL);
+  lv_obj_t *label = lv_label_create(s.compare_button);
+  lv_label_set_text(label, wide ? "Check one by one" : "Check\none by\none");
+  theme_apply_button_label(label, false);
+  lv_obj_set_style_text_font(label, theme_font_small(), 0);
+  lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_center(label);
 
   s.hint = theme_create_label(s.screen, "", true);
   lv_obj_set_style_text_font(s.hint, theme_font_small(), 0);
