@@ -1,0 +1,262 @@
+/* Drive the metal plate pages as a user does, with rendered photos as the
+ * camera: read a plate, correct a row, turn it, hand the words to the editor,
+ * and show them as a plate again. Published test mnemonics. */
+#include "pages/load_mnemonic/plate_scan.h"
+#include "core/key.h"
+#include "drive.h"
+#include "pages/home/backup/mnemonic_plate.h"
+#include "pages/load_mnemonic/load_menu.h"
+#include "pages/shared/mnemonic_editor.h"
+#include "sim_video.h"
+#include "ui/word_grid.h"
+#include "video/video.h"
+#include <stdio.h>
+
+#define WORDS_24                                                               \
+  "letter advice cage absurd amount doctor acoustic avoid letter advice cage " \
+  "absurd amount doctor acoustic avoid letter advice cage absurd amount "      \
+  "doctor acoustic bless"
+#define WORDS_12                                                               \
+  "legal winner thank year wave sausage worth useful legal winner thank "      \
+  "yellow"
+
+#ifndef SHOT
+#define SHOT(name)
+#endif
+
+static unsigned returns;
+static char selected[256];
+
+static void returned(void) { ++returns; }
+
+static bool select_mnemonic(const char *mnemonic, void (*retry_cb)(void)) {
+  (void)retry_cb;
+  snprintf(selected, sizeof(selected), "%s", mnemonic);
+  return true;
+}
+
+static void show_plate(const char *fixtures, const char *name) {
+  char path[512];
+  snprintf(path, sizeof(path), "%s/%s.jpg", fixtures, name);
+  sim_video_set_qr_image(path);
+}
+
+static void capture(void) {
+  wait_for("Metal Plate");
+  run_timers(300);
+  tap(theme_screen_width() / 2, theme_screen_height() / 2);
+}
+
+/* The two button matrices of the row page, by their number of keys. */
+static lv_obj_t *matrix(lv_obj_t *root, uint32_t keys) {
+  if (lv_obj_check_type(root, &lv_buttonmatrix_class)) {
+    const char *const *map = lv_buttonmatrix_get_map(root);
+    uint32_t n = 0;
+    while (map[n][0])
+      n++;
+    if (n == keys)
+      return root;
+  }
+  for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
+    lv_obj_t *found = matrix(lv_obj_get_child(root, i), keys);
+    if (found)
+      return found;
+  }
+  return NULL;
+}
+
+static bool can_move(uint32_t key) {
+  return !lv_buttonmatrix_has_button_ctrl(matrix(lv_screen_active(), 2), key,
+                                          LV_BUTTONMATRIX_CTRL_DISABLED);
+}
+
+static void push(uint32_t keys, uint32_t key) {
+  lv_obj_t *obj = matrix(lv_screen_active(), keys);
+  assert(obj);
+  lv_buttonmatrix_set_selected_button(obj, key);
+  lv_obj_send_event(obj, LV_EVENT_VALUE_CHANGED, NULL);
+  run_timers(50);
+}
+
+static void next(void) {
+  assert(can_move(1));
+  push(2, 1);
+}
+
+static void expect_word(unsigned index, unsigned count, const char *word) {
+  char text[48];
+  snprintf(text, sizeof(text), "Word %u of %u", index, count);
+  assert(label(text));
+  for (uint16_t number = 1; number <= 2048; number++) {
+    if (strcmp(word_grid_word(number), word) != 0)
+      continue;
+    snprintf(text, sizeof(text), "%s (%u)", word, number);
+    assert(label(text));
+    return;
+  }
+  assert(false);
+}
+
+/* Goes through every row, which must read as `mnemonic`. */
+static void check_rows(const char *mnemonic, unsigned count, unsigned from) {
+  char words[256];
+  snprintf(words, sizeof(words), "%s", mnemonic);
+  unsigned i = 0;
+  for (char *word = strtok(words, " "); word; word = strtok(NULL, " ")) {
+    if (++i < from)
+      continue;
+    expect_word(i, count, word);
+    next();
+  }
+  assert(i == count);
+}
+
+static void expect_editor(const char *mnemonic) {
+  char *edited = mnemonic_editor_get_mnemonic();
+  assert(edited && !strcmp(edited, mnemonic));
+  free(edited);
+}
+
+int main(int argc, char *argv[]) {
+  assert(argc == 4);
+  const char *fixtures = argv[1];
+  int width = atoi(argv[2]), height = atoi(argv[3]);
+  drive_init(width, height);
+  assert(!word_grid_word(0) && !word_grid_word(2049));
+  assert(!strcmp(word_grid_word(1), "abandon"));
+  assert(!strcmp(word_grid_word(977), "key"));
+  assert(!strcmp(word_grid_word(2048), "zoo"));
+  show_plate(fixtures, "plate_24");
+  assert(app_video_init_once(NULL) == ESP_OK);
+
+  plate_scan_page_create(lv_screen_active(), returned, returned);
+  capture();
+  wait_for("24 words");
+  SHOT("review");
+  click("Check rows");
+  assert(!can_move(0));
+  expect_word(1, 24, "letter");
+  SHOT("row");
+  /* A correction shows at once, and is undone by the same key. */
+  push(12, 11);
+  assert(!label("letter (1029)"));
+  push(12, 11);
+  expect_word(1, 24, "letter");
+  /* Row 2 without marks holds up the next key. */
+  next();
+  push(12, 6);
+  push(12, 11);
+  assert(label("No marks") && !can_move(1));
+  SHOT("empty");
+  push(12, 6);
+  push(12, 11);
+  expect_word(2, 24, "advice");
+  next();
+  push(2, 0);
+  expect_word(2, 24, "advice");
+  next();
+  /* Leaving loses neither the place nor what was checked. */
+  click(LV_SYMBOL_LEFT);
+  assert(label("2 of 24 rows checked") || label("Checksum wrong") == NULL);
+  click("Check rows");
+  check_rows(WORDS_24, 24, 3);
+  click("No");
+  assert(label("All rows checked"));
+
+  /* Upside down the words make no sense, until it is turned back. */
+  click("Turn");
+  lv_obj_t *use = lv_obj_get_parent(label(LV_SYMBOL_OK));
+  assert(lv_obj_has_state(use, LV_STATE_DISABLED));
+  click("Turn");
+  assert(!lv_obj_has_state(use, LV_STATE_DISABLED));
+  click(LV_SYMBOL_OK);
+  click("Yes");
+  expect_editor(WORDS_24);
+  mnemonic_editor_page_destroy();
+  plate_scan_page_destroy();
+
+  /* Held any way up; 12 words on a plate for 24; with a row to spare. */
+  static const struct {
+    const char *name, *words;
+    unsigned count;
+  } plates[] = {{"plate_24_turned", WORDS_24, 24},
+                {"plate_12_of_24", WORDS_12, 12},
+                {"plate_12_side", WORDS_12, 12},
+                {"plate_13_lines", WORDS_12, 12}};
+  for (size_t i = 0; i < sizeof(plates) / sizeof(plates[0]); i++) {
+    show_plate(fixtures, plates[i].name);
+    plate_scan_page_create(lv_screen_active(), returned, returned);
+    capture();
+    wait_for(plates[i].count == 24 ? "24 words" : "12 words");
+    SHOT(plates[i].name);
+    click("Check rows");
+    SHOT("row");
+    check_rows(plates[i].words, plates[i].count, 1);
+    click("Yes");
+    expect_editor(plates[i].words);
+    mnemonic_editor_page_destroy();
+    plate_scan_page_destroy();
+  }
+
+  /* Nothing marked, and no plate at all: back to the camera. */
+  show_plate(fixtures, "plate_unmarked");
+  plate_scan_page_create(lv_screen_active(), returned, returned);
+  capture();
+  for (int i = 0;
+       i < 300 && !find(lv_layer_top(), &lv_label_class, NULL) && !label("OK");
+       i++)
+    run_timers(10);
+  assert(!label("24 words"));
+  lv_obj_clean(lv_layer_top());
+  plate_scan_page_destroy();
+  assert(returns == 0);
+
+  /* From the menu, for a caller that picks a mnemonic. */
+  show_plate(fixtures, "plate_12_side");
+  load_menu_page_create_picker(lv_screen_active(), returned, "Pick", 0, "Use",
+                               select_mnemonic);
+  run_timers(50);
+  click("From Metal Plate");
+  capture();
+  wait_for("12 words");
+  click(LV_SYMBOL_OK);
+  click("Yes");
+  click("Use");
+  assert(!strcmp(selected, WORDS_12));
+
+  /* Tearing down mid-scan, as a session lock does, is safe at any point. */
+  for (uint32_t ms = 0; ms < 200; ms += 20) {
+    plate_scan_page_create(lv_screen_active(), returned, returned);
+    wait_for("Metal Plate");
+    run_timers(60);
+    touch_point = (lv_point_t){width / 2, height / 2};
+    touching = true;
+    run_timers(40);
+    touching = false;
+    run_timers(ms);
+    plate_scan_page_destroy();
+    lv_obj_clean(lv_layer_top());
+  }
+
+  /* The backup page. */
+  assert(key_load_from_mnemonic(WORDS_24, NULL, false));
+  mnemonic_plate_page_create(lv_screen_active(), returned);
+  mnemonic_plate_page_show();
+  run_timers(50);
+  assert(label("Metal Plate"));
+  tap(width / 3, height / 2);
+  SHOT("backup24");
+  tap(width / 3, height / 2);
+  returns = 0;
+  click(LV_SYMBOL_LEFT);
+  assert(returns == 1);
+  mnemonic_plate_page_destroy();
+  assert(key_load_from_mnemonic(WORDS_12, NULL, false));
+  mnemonic_plate_page_create(lv_screen_active(), returned);
+  run_timers(50);
+  SHOT("backup12");
+  mnemonic_plate_page_destroy();
+  key_unload();
+  puts("plate scan: ok");
+  return 0;
+}

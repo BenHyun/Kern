@@ -39,10 +39,10 @@ $(YUV420_TARGET): test_yuv420.c ../yuv420.h
 $(FRAME_POOL_TARGET): test_frame_pool.c ../frame_pool.h
 	$(CC) $(CFLAGS) -o $@ test_frame_pool.c
 
-$(DOT_QR_TARGET): test_dot_qr.c dot_codes.h ../dot_qr.c ../dot_qr.h \
+$(DOT_QR_TARGET): test_dot_qr.c dot_codes.h ../dot_qr.c ../dot_qr.h ../../utils/blob_grid.c ../../utils/blob_grid.h \
 	$(wildcard $(K_QUIRC_DIR)/src/*.[ch]) $(K_QUIRC_DIR)/include/k_quirc.h
 	$(CC) $(CFLAGS) -O2 -Wno-missing-field-initializers -DK_QUIRC_ADAPTIVE_THRESHOLD -DK_QUIRC_BILINEAR_THRESHOLD \
-		-I.. -I$(K_QUIRC_DIR)/include -o $@ test_dot_qr.c ../dot_qr.c $(wildcard $(K_QUIRC_DIR)/src/*.c) -lm
+		-I.. -I$(K_QUIRC_DIR)/include -o $@ test_dot_qr.c ../dot_qr.c ../../utils/blob_grid.c $(wildcard $(K_QUIRC_DIR)/src/*.c) -lm
 
 run: $(TARGET) $(PROGRESS_TARGET) $(YUV420_TARGET) $(FRAME_POOL_TARGET) $(DOT_QR_TARGET)
 	./$(TARGET)
