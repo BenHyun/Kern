@@ -169,6 +169,15 @@ static void grab_photo(const uint8_t *frame, uint32_t width, uint32_t height,
   for (uint32_t row = 0; row < side; row++)
     memcpy(s.photo + (size_t)row * side * 2,
            frame + ((y + row) * width + x) * 2, (size_t)side * 2);
+#if CONFIG_KERN_CAMERA_ROTATE_180
+  // The photo is shown and corrected by hand, so it is turned like the preview.
+  uint16_t *pixels = (uint16_t *)s.photo;
+  for (size_t i = 0, j = (size_t)side * side - 1; i < j; i++, j--) {
+    uint16_t pixel = pixels[i];
+    pixels[i] = pixels[j];
+    pixels[j] = pixel;
+  }
+#endif
   stage_set(STAGE_GRABBED);
 }
 
