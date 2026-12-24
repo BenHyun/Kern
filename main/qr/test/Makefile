@@ -13,11 +13,13 @@ TARGET := test_parser
 PROGRESS_TARGET := test_progress
 YUV420_TARGET := test_yuv420
 FRAME_POOL_TARGET := test_frame_pool
+DOT_QR_TARGET := test_dot_qr
+K_QUIRC_DIR := $(ROOT)/components/k_quirc
 SIM_STUBS := $(ROOT)/simulator/platform/esp_idf_stubs
 # Wrapped so the tests can force an allocation failure on demand.
 LDFLAGS := -Wl,--wrap=malloc
 
-all: $(TARGET) $(PROGRESS_TARGET) $(YUV420_TARGET) $(FRAME_POOL_TARGET)
+all: $(TARGET) $(PROGRESS_TARGET) $(YUV420_TARGET) $(FRAME_POOL_TARGET) $(DOT_QR_TARGET)
 
 $(UR_LIB): $(shell find $(UR_DIR)/src -name '*.[ch]' 2>/dev/null)
 	$(MAKE) -C $(UR_DIR) all
@@ -37,13 +39,19 @@ $(YUV420_TARGET): test_yuv420.c ../yuv420.h
 $(FRAME_POOL_TARGET): test_frame_pool.c ../frame_pool.h
 	$(CC) $(CFLAGS) -o $@ test_frame_pool.c
 
-run: $(TARGET) $(PROGRESS_TARGET) $(YUV420_TARGET) $(FRAME_POOL_TARGET)
+$(DOT_QR_TARGET): test_dot_qr.c dot_codes.h ../dot_qr.c ../dot_qr.h \
+	$(wildcard $(K_QUIRC_DIR)/src/*.[ch]) $(K_QUIRC_DIR)/include/k_quirc.h
+	$(CC) $(CFLAGS) -O2 -Wno-missing-field-initializers -DK_QUIRC_ADAPTIVE_THRESHOLD -DK_QUIRC_BILINEAR_THRESHOLD \
+		-I.. -I$(K_QUIRC_DIR)/include -o $@ test_dot_qr.c ../dot_qr.c $(wildcard $(K_QUIRC_DIR)/src/*.c) -lm
+
+run: $(TARGET) $(PROGRESS_TARGET) $(YUV420_TARGET) $(FRAME_POOL_TARGET) $(DOT_QR_TARGET)
 	./$(TARGET)
 	./$(PROGRESS_TARGET)
 	./$(YUV420_TARGET)
 	./$(FRAME_POOL_TARGET)
+	./$(DOT_QR_TARGET)
 
 clean:
-	rm -f $(TARGET) $(PROGRESS_TARGET) $(YUV420_TARGET) $(FRAME_POOL_TARGET)
+	rm -f $(TARGET) $(PROGRESS_TARGET) $(YUV420_TARGET) $(FRAME_POOL_TARGET) $(DOT_QR_TARGET)
 
 .PHONY: all run clean

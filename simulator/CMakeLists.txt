@@ -365,6 +365,7 @@ set(QR_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/parser.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/export.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/scanner_engine.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/dot_qr.c
 )
 
 file(GLOB KQUIRC_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../components/k_quirc/src/*.c)

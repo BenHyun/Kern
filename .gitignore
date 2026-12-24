@@ -52,6 +52,7 @@ main/qr/test/test_parser
 main/qr/test/test_progress
 main/qr/test/test_yuv420
 main/qr/test/test_frame_pool
+main/qr/test/test_dot_qr
 main/core/test/test_derivation_path
 main/core/test/test_ss_whitelist_parse
 main/core/test/test_ss_whitelist_is_whitelisted
