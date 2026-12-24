@@ -230,8 +230,13 @@ esp_err_t ppa_do_scale_rotate_mirror(ppa_client_handle_t client,
         uint32_t sy = oy + (dy * crop_h / dst_h);
         for (uint32_t dx = 0; dx < dst_w; dx++) {
             uint32_t sx = ox + (dx * crop_w / dst_w);
+            uint32_t row = sy;
+            if (config->rotation_angle == PPA_SRM_ROTATION_ANGLE_180) {
+                sx = ox + crop_w - 1 - dx * crop_w / dst_w;
+                row = oy + crop_h - 1 - dy * crop_h / dst_h;
+            }
             int r, g, b;
-            ppa_read_rgb(config, sx, sy, &r, &g, &b);
+            ppa_read_rgb(config, sx, row, &r, &g, &b);
             if (!yuv_out) {
                 ((uint16_t *)config->out.buffer)[dy * dst_w + dx] =
                     (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));

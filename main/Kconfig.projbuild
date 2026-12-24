@@ -43,6 +43,13 @@ menu "Kern Configuration"
             init sequences. Turn this on if the screen stays blank or garbled
             with the default, which is for the new one.
 
+    config KERN_CAMERA_ROTATE_180
+        bool
+        default y if KERN_BOARD_GUITION_7
+        help
+            The camera sits upside down on the board. The PPA turns the
+            picture while it scales it for the screen.
+
     config KERN_BOARD_NAME
         string
         default "wave_4b" if KERN_BOARD_WAVE_4B
