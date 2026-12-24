@@ -74,6 +74,9 @@ static struct {
 
   uint8_t captured_entropy[32];
   volatile bool entropy_captured;
+  bool dice_mode;
+  bool dice_captured;
+  char dice_rolls[DICE_SCAN_COUNT + 1];
 } s;
 
 static void touch_event_cb(lv_event_t *e);
@@ -136,8 +139,10 @@ static void reset_preview_pool(void) {
 
 static void free_buffers(void) {
   reset_preview_pool();
-  for (size_t i = 0; i < FRAME_POOL_SIZE; i++)
+  for (size_t i = 0; i < FRAME_POOL_SIZE; i++) {
+    secure_memzero(cam.preview_buffers[i], cam.display_buffer_size);
     SAFE_FREE_STATIC(cam.preview_buffers[i]);
+  }
   cam.display_buffer_size = 0;
 }
 
@@ -148,6 +153,8 @@ static bool allocate_buffers(void) {
       ESP_LOGE(TAG, "Camera display buffers are still in use");
       return false;
     }
+    for (size_t i = 0; i < FRAME_POOL_SIZE; i++)
+      secure_memzero(cam.preview_buffers[i], cam.display_buffer_size);
     reset_preview_pool();
     return true;
   }
@@ -221,7 +228,7 @@ static void preview_timer_cb(lv_timer_t *timer) {
 
 static bool camera_init(void) {
   if (app_video_is_streaming())
-    return true;
+    return !s.dice_mode;
 
   s.img_dsc = (lv_img_dsc_t){
       .header = {.cf = LV_COLOR_FORMAT_RGB565,
@@ -241,7 +248,7 @@ static bool camera_init(void) {
       .ctx = NULL,
       .max_pending_trans_num = 1,
       .core_id = 0,
-      .stir_entropy = true,
+      .stir_entropy = !s.dice_mode,
   };
   if (!camera_pipeline_start(&cam.pipeline, &cfg))
     return false;
@@ -258,6 +265,21 @@ static void touch_event_cb(lv_event_t *e) {
   (void)e;
   if (s.closing || s.dialog_showing || !s.current_display_buffer)
     return;
+
+  if (s.dice_mode) {
+    if (!dice_scan_rgb565(s.current_display_buffer,
+                         (size_t)CAMERA_WIDTH * CAMERA_HEIGHT * 2,
+                         CAMERA_WIDTH, s.dice_rolls)) {
+      dialog_show_error_timeout("Dice scan failed", NULL, 0);
+      return;
+    }
+    s.dice_captured = true;
+    s.closing = true;
+    camera_pipeline_request_stop(&cam.pipeline);
+    if (s.return_callback)
+      s.return_callback();
+    return;
+  }
 
   size_t pixel_count = CAMERA_WIDTH * CAMERA_HEIGHT;
   float estimated_entropy = calculate_estimated_shannon_entropy(
@@ -306,12 +328,14 @@ static void touch_event_cb(lv_event_t *e) {
     s.return_callback();
 }
 
-void capture_entropy_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
+static void create_capture_page(lv_obj_t *parent, void (*return_cb)(void),
+                                bool dice_mode) {
   session_cleanup_register(capture_entropy_page_destroy);
   (void)parent;
 
   secure_memzero(&s, sizeof(s));
   s.return_callback = return_cb;
+  s.dice_mode = dice_mode;
 
   if (!app_video_is_ready()) {
     dialog_show_error_timeout("Camera not available", s.return_callback, 0);
@@ -332,10 +356,31 @@ void capture_entropy_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
   lv_obj_center(s.camera_img);
   lv_obj_clear_flag(s.camera_img, LV_OBJ_FLAG_SCROLLABLE);
 
-  theme_create_page_title(s.capture_screen, "Capture Image");
+  if (s.dice_mode) {
+    // Grid must use exactly the same integer geometry as the detector.
+    int cell = CAMERA_WIDTH / DICE_SCAN_COLS;
+    int left = (CAMERA_WIDTH - cell * DICE_SCAN_COLS) / 2;
+    int top = (CAMERA_HEIGHT - cell * DICE_SCAN_ROWS) / 2;
+    for (int y = 0; y < DICE_SCAN_ROWS; ++y) {
+      for (int x = 0; x < DICE_SCAN_COLS; ++x) {
+        lv_obj_t *box = lv_obj_create(frame);
+        lv_obj_remove_style_all(box);
+        lv_obj_set_size(box, cell, cell);
+        lv_obj_set_pos(box, left + x * cell, top + y * cell);
+        lv_obj_set_style_border_width(box, 1, 0);
+        lv_obj_set_style_border_color(box, lv_color_hex(0x00FF80), 0);
+        lv_obj_set_style_border_opa(box, LV_OPA_COVER, 0);
+        lv_obj_clear_flag(box, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+      }
+    }
+  }
+  theme_create_page_title(s.capture_screen,
+                          s.dice_mode ? "Scan 50 Dice" : "Capture Image");
 
   lv_obj_t *instruction =
-      theme_create_label(s.capture_screen, "Tap to capture", false);
+      theme_create_label(s.capture_screen,
+                         s.dice_mode ? "Align 10 x 5 dice; tap to scan"
+                                     : "Tap to capture", false);
   lv_obj_set_style_text_color(instruction, highlight_color(), 0);
   lv_obj_align(instruction, LV_ALIGN_BOTTOM_MID, 0, -theme_default_padding());
 
@@ -350,6 +395,21 @@ void capture_entropy_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
   s.preview_timer =
       lv_timer_create(preview_timer_cb, PREVIEW_UPDATE_INTERVAL_MS, NULL);
   s.is_initialized = true;
+}
+
+void capture_entropy_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
+  create_capture_page(parent, return_cb, false);
+}
+
+void capture_dice_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
+  create_capture_page(parent, return_cb, true);
+}
+
+bool capture_dice_get_rolls(char out[DICE_SCAN_COUNT + 1]) {
+  if (!out || !s.dice_mode || !s.dice_captured)
+    return false;
+  memcpy(out, s.dice_rolls, sizeof(s.dice_rolls));
+  return true;
 }
 
 void capture_entropy_page_show(void) {

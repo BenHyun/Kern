@@ -12,6 +12,7 @@
 #include "../shared/key_confirmation.h"
 #include "../shared/mnemonic_editor.h"
 #include "dice_rolls.h"
+#include "dice_camera.h"
 #include "entropy_from_camera.h"
 #include <lvgl.h>
 #include <stdlib.h>
@@ -22,6 +23,8 @@ static lv_obj_t *new_mnemonic_menu_screen = NULL;
 static void (*return_callback)(void) = NULL;
 
 static void from_dice_rolls_cb(void);
+static void from_dice_camera_cb(void) { warn_and_launch(launch_dice_camera); }
+
 static void from_words_cb(void);
 static void from_camera_cb(void);
 static void back_cb(void);
@@ -34,6 +37,21 @@ static void success_from_key_confirmation_cb(void);
 static void return_from_dice_rolls_cb(void) {
   char *mnemonic = dice_rolls_get_completed_mnemonic();
   dice_rolls_page_destroy();
+
+  if (mnemonic) {
+    mnemonic_editor_page_create(
+        lv_screen_active(), return_from_mnemonic_editor_cb,
+        success_from_key_confirmation_cb, mnemonic, true);
+    mnemonic_editor_page_show();
+    SECURE_FREE_STRING(mnemonic);
+  } else {
+    new_mnemonic_menu_page_show();
+  }
+}
+
+static void return_from_dice_camera_cb(void) {
+  char *mnemonic = dice_camera_get_completed_mnemonic();
+  dice_camera_page_destroy();
 
   if (mnemonic) {
     mnemonic_editor_page_create(
@@ -88,6 +106,10 @@ static void launch_dice_rolls(void) {
   dice_rolls_page_show();
 }
 
+static void launch_dice_camera(void) {
+  dice_camera_page_create(lv_screen_active(), return_from_dice_camera_cb);
+}
+
 static void launch_words(void) {
   manual_input_page_create(lv_screen_active(), return_from_manual_input_cb,
                            success_from_key_confirmation_cb, true);
@@ -115,6 +137,8 @@ static void warn_and_launch(void (*action)(void)) {
 }
 
 static void from_dice_rolls_cb(void) { warn_and_launch(launch_dice_rolls); }
+
+static void from_dice_camera_cb(void) { warn_and_launch(launch_dice_camera); }
 
 static void from_words_cb(void) { warn_and_launch(launch_words); }
 
@@ -144,6 +168,8 @@ void new_mnemonic_menu_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
 
   ui_menu_add_entry_with_icon(new_mnemonic_menu, ICON_DICE, "From Dice Rolls",
                               from_dice_rolls_cb);
+  ui_menu_add_entry_with_icon(new_mnemonic_menu, ICON_DICE, "Scan 50 Dice",
+                              from_dice_camera_cb);
   ui_menu_add_entry_with_icon(new_mnemonic_menu, LV_SYMBOL_KEYBOARD,
                               "From Words", from_words_cb);
   ui_menu_add_entry_with_icon(new_mnemonic_menu, LV_SYMBOL_IMAGE, "From Camera",

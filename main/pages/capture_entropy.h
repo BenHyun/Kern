@@ -4,6 +4,7 @@
 #define CAPTURE_ENTROPY_H
 
 #include <lvgl.h>
+#include "../utils/dice_scan.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -14,6 +15,10 @@
  * @param return_cb Callback function to call when returning to previous page
  */
 void capture_entropy_page_create(lv_obj_t *parent, void (*return_cb)(void));
+
+// Separate optical dice mode: returns digits/unknowns, not a frame digest.
+void capture_dice_page_create(lv_obj_t *parent, void (*return_cb)(void));
+bool capture_dice_get_rolls(char out[DICE_SCAN_COUNT + 1]);
 
 /**
  * @brief Show the capture entropy page
