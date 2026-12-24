@@ -44,10 +44,10 @@ menu "Kern Configuration"
             with the default, which is for the new one.
 
     config KERN_CAMERA_ROTATE_180
-        bool
-        default y if KERN_BOARD_GUITION_7
+        bool "Turn the camera picture by 180 degrees"
+        default n
         help
-            The camera sits upside down on the board. The PPA turns the
+            For a camera that sits upside down in its case. The PPA turns the
             picture while it scales it for the screen.
 
     config KERN_BOARD_NAME
