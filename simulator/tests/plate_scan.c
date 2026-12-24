@@ -4,6 +4,7 @@
 #include "pages/load_mnemonic/plate_scan.h"
 #include "core/key.h"
 #include "drive.h"
+#include "pages/home/backup/backup_menu.h"
 #include "pages/home/backup/mnemonic_plate.h"
 #include "pages/load_mnemonic/load_menu.h"
 #include "pages/shared/mnemonic_editor.h"
@@ -255,7 +256,32 @@ int main(int argc, char *argv[]) {
   click(LV_SYMBOL_LEFT);
   assert(returns == 1);
   mnemonic_plate_page_destroy();
+
+  /* On a blank plate, 24 words take two. */
+  mnemonic_blank_plate_page_create(lv_screen_active(), returned);
+  run_timers(50);
+  assert(label("Blank Plate"));
+  SHOT("blank1");
+  click("Plate 1 of 2: words 1 to 12");
+  tap(width / 2, height / 2);
+  SHOT("blank2");
+  click("Plate 2 of 2: from word 13");
+  assert(label("Plate 1 of 2: words 1 to 12"));
+  mnemonic_plate_page_destroy();
   assert(key_load_from_mnemonic(WORDS_12, NULL, false));
+  mnemonic_blank_plate_page_create(lv_screen_active(), returned);
+  run_timers(50);
+  assert(label("Blank Plate") && !label("Plate 1 of 2: words 1 to 12"));
+  SHOT("blank12");
+  mnemonic_plate_page_destroy();
+
+  backup_menu_page_create(lv_screen_active(), returned);
+  backup_menu_page_show();
+  run_timers(50);
+  assert(label("Metal Plate") && label("Blank Plate") && label("Save to SD"));
+  SHOT("menu");
+  backup_menu_page_destroy();
+
   mnemonic_plate_page_create(lv_screen_active(), returned);
   run_timers(50);
   SHOT("backup12");

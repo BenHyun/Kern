@@ -14,6 +14,8 @@ typedef struct {
   size_t count;
   int selected;
   bool reversed;
+  size_t guides; // Rows and columns of guide dots: none or one
+  size_t first;  // Row shown first
   void (*tapped_cb)(size_t row);
 } grid_t;
 
@@ -40,6 +42,10 @@ const char *word_grid_word(uint16_t number) {
   return bip39_get_word_by_index(list, number - 1);
 }
 
+static size_t shown_rows(const grid_t *g) {
+  return g->guides ? WORD_GRID_PLATE_WORDS : g->count;
+}
+
 static int32_t text_width(const char *text) {
   lv_point_t size;
   lv_text_get_size(&size, text, theme_font_small(), 0, 0, LV_COORD_MAX,
@@ -49,21 +55,34 @@ static int32_t text_width(const char *text) {
 
 static layout_t lay_out(const grid_t *g, int32_t w, int32_t h) {
   layout_t best = {0};
-  for (size_t blocks = 1; blocks <= 2; blocks++) {
+  // A blank plate is shown as it is.
+  for (size_t blocks = 1; blocks <= (g->guides ? 1 : 2); blocks++) {
     layout_t l = {.blocks = blocks,
-                  .per_block = (g->count + blocks - 1) / blocks};
+                  .per_block = (shown_rows(g) + blocks - 1) / blocks};
     if (l.per_block == 0)
       l.per_block = 1;
     int32_t gap = theme_small_padding();
     l.index_w = text_width("00") + gap;
     l.word_w = text_width("mushroom") + 2 * gap; // Among the widest
     l.top = 2 * lv_font_get_line_height(LV_FONT_DEFAULT) + 4;
-    l.row_h = (h - l.top) / (int32_t)l.per_block;
+    int32_t columns = BITS + (int32_t)g->guides;
+    l.row_h = (h - l.top) / (int32_t)(l.per_block + g->guides);
     l.block_w = w / (int32_t)blocks;
-    l.cell = LV_MIN((l.block_w - l.index_w - l.word_w) / BITS, l.row_h);
-    l.row_h = LV_MIN(l.row_h, l.cell * 3 / 2);
-    int32_t used = l.index_w + l.word_w + l.cell * BITS;
+    l.cell = LV_MIN((l.block_w - l.index_w - l.word_w) / columns, l.row_h);
+    l.row_h = g->guides ? l.cell : LV_MIN(l.row_h, l.cell * 3 / 2);
+    int32_t used = l.index_w + l.word_w + l.cell * columns;
     l.block_x = (l.block_w - used) / 2;
+    // Narrow columns break their labels into single digits, if there is room.
+    lv_point_t digits;
+    lv_text_get_size(&digits, "48", LV_FONT_DEFAULT, 0, 0, LV_COORD_MAX,
+                     LV_TEXT_FLAG_NONE);
+    int32_t more = 2 * lv_font_get_line_height(LV_FONT_DEFAULT);
+    int32_t rows = (int32_t)(l.per_block + g->guides);
+    if (l.cell < digits.x && l.top + more + rows * l.row_h <= h)
+      l.top += more;
+    // The guides take the place before the first row and column.
+    l.top += (int32_t)g->guides * l.row_h;
+    l.index_w += (int32_t)g->guides * l.cell;
     if (l.cell > best.cell)
       best = l;
   }
@@ -75,7 +94,7 @@ static void draw_text(lv_layer_t *layer, const char *text,
                       lv_text_align_t align, int32_t x, int32_t y, int32_t w,
                       int32_t h) {
   lv_point_t size;
-  lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  lv_text_get_size(&size, text, font, 0, 0, w, LV_TEXT_FLAG_NONE);
   lv_draw_label_dsc_t label;
   lv_draw_label_dsc_init(&label);
   label.color = color;
@@ -88,15 +107,38 @@ static void draw_text(lv_layer_t *layer, const char *text,
   lv_draw_label(layer, &label, &area);
 }
 
+static void draw_dot(lv_layer_t *layer, const layout_t *l, int32_t x, int32_t y,
+                     int32_t size, lv_color_t color) {
+  lv_draw_rect_dsc_t dot;
+  lv_draw_rect_dsc_init(&dot);
+  dot.radius = LV_RADIUS_CIRCLE;
+  dot.bg_color = color;
+  int32_t dx = x + (l->cell - size + 1) / 2, dy = y + (l->row_h - size + 1) / 2;
+  lv_area_t round = {dx, dy, dx + size - 1, dy + size - 1};
+  lv_draw_rect(layer, &dot, &round);
+}
+
+// `x` and `y` are where the first square of the words is.
+static void draw_guides(lv_layer_t *layer, const layout_t *l, int32_t x,
+                        int32_t y) {
+  int32_t size = LV_MIN(l->cell, l->row_h) * 5 / 8;
+  for (int32_t c = -1; c < BITS; c++)
+    draw_dot(layer, l, x + c * l->cell, y - l->row_h, size, highlight_color());
+  for (int32_t r = 0; r < WORD_GRID_PLATE_WORDS; r++)
+    draw_dot(layer, l, x - l->cell, y + r * l->row_h, size, highlight_color());
+}
+
 static void draw_row(lv_layer_t *layer, const grid_t *g, const layout_t *l,
                      size_t i, int32_t x, int32_t y) {
-  const word_grid_row_t *row = &g->rows[i];
+  static const word_grid_row_t empty;
+  const word_grid_row_t *row = i < g->count ? &g->rows[i] : &empty;
   bool selected = (int)i == g->selected;
   char index[4];
   snprintf(index, sizeof(index), "%u", (unsigned)(i + 1) % 100);
   draw_text(layer, index, theme_font_small(),
             selected ? highlight_color() : secondary_color(),
-            LV_TEXT_ALIGN_RIGHT, x, y, l->index_w - theme_small_padding(),
+            LV_TEXT_ALIGN_RIGHT, x, y,
+            l->index_w - (int32_t)g->guides * l->cell - theme_small_padding(),
             l->row_h);
 
   x += l->index_w;
@@ -116,20 +158,15 @@ static void draw_row(lv_layer_t *layer, const grid_t *g, const layout_t *l,
     lv_draw_rect(layer, &box, &cell);
 
     int32_t size = on ? big : LV_MAX(2, big / 5);
-    lv_draw_rect_dsc_t dot;
-    lv_draw_rect_dsc_init(&dot);
-    dot.radius = LV_RADIUS_CIRCLE;
-    dot.bg_color = doubt      ? DOUBT_COLOR
-                   : !on      ? disabled_color()
-                   : selected ? highlight_color()
-                              : primary_color();
-    int32_t dx = cx + (l->cell - size + 1) / 2;
-    int32_t dy = y + (l->row_h - size + 1) / 2;
-    lv_area_t round = {dx, dy, dx + size - 1, dy + size - 1};
-    lv_draw_rect(layer, &dot, &round);
+    draw_dot(layer, l, cx, y, size,
+             doubt      ? DOUBT_COLOR
+             : !on      ? disabled_color()
+             : selected ? highlight_color()
+                        : primary_color());
     if (doubt && !on) {
       int32_t rx = cx + (l->cell - big + 1) / 2;
       int32_t ry = y + (l->row_h - big + 1) / 2;
+      lv_draw_rect_dsc_t dot;
       lv_draw_rect_dsc_init(&dot);
       dot.radius = LV_RADIUS_CIRCLE;
       dot.bg_opa = LV_OPA_TRANSP;
@@ -140,6 +177,8 @@ static void draw_row(lv_layer_t *layer, const grid_t *g, const layout_t *l,
     }
   }
 
+  if (i >= g->count)
+    return; // Left empty on a plate with room for more words
   const char *word = word_grid_word(row->number);
   draw_text(layer, word ? word : "?", theme_font_small(),
             !word      ? error_color()
@@ -162,9 +201,12 @@ static void draw_cb(lv_event_t *e) {
       draw_text(layer, weights[g->reversed ? BITS - 1 - c : c], LV_FONT_DEFAULT,
                 secondary_color(), LV_TEXT_ALIGN_CENTER,
                 x + l.index_w + (int32_t)c * l.cell, area.y1, l.cell,
-                l.top - 4);
-    for (size_t r = 0; r < l.per_block && b * l.per_block + r < g->count; r++)
-      draw_row(layer, g, &l, b * l.per_block + r, x,
+                l.top - (int32_t)g->guides * l.row_h - 4);
+    if (g->guides)
+      draw_guides(layer, &l, x + l.index_w, area.y1 + l.top);
+    for (size_t r = 0; r < l.per_block && b * l.per_block + r < shown_rows(g);
+         r++)
+      draw_row(layer, g, &l, g->first + b * l.per_block + r, x,
                area.y1 + l.top + (int32_t)r * l.row_h);
   }
 }
@@ -183,7 +225,7 @@ static void clicked_cb(lv_event_t *e) {
   if (x < 0 || y < 0 || l.row_h < 1)
     return;
   size_t block = (size_t)(x / l.block_w), row = (size_t)(y / l.row_h);
-  size_t index = block * l.per_block + row;
+  size_t index = g->first + block * l.per_block + row;
   if (block < l.blocks && row < l.per_block && index < g->count)
     g->tapped_cb(index);
 }
@@ -221,6 +263,13 @@ void word_grid_refresh(lv_obj_t *grid, size_t count) {
 void word_grid_set_reversed(lv_obj_t *grid, bool reversed) {
   grid_t *g = lv_obj_get_user_data(grid);
   g->reversed = reversed;
+  lv_obj_invalidate(grid);
+}
+
+void word_grid_show_blank_plate(lv_obj_t *grid, size_t first) {
+  grid_t *g = lv_obj_get_user_data(grid);
+  g->guides = 1;
+  g->first = first + WORD_GRID_PLATE_WORDS <= WORD_GRID_MAX_WORDS ? first : 0;
   lv_obj_invalidate(grid);
 }
 
