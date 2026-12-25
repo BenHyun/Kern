@@ -2,7 +2,7 @@
 
 Firmware built from this fork of Kern, newest first. The source is on [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7), and [the main page](https://github.com/BenHyun/Kern#what-this-fork-adds) explains every commit.
 
-**Newest: [kern-guition_7_v3-1cb2aee.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-25_0959_1cb2aee/kern-guition_7_v3-1cb2aee.zip)**, built 2026-12-25 09:59 KST from [`1cb2aee`](https://github.com/BenHyun/Kern/commit/1cb2aee2cd35c5b04e8c05a6b55fca09a7eec1f9)
+**Newest: [kern-guition_7_v3-b3ea075.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-25_1049_b3ea075/kern-guition_7_v3-b3ea075.zip)**, built 2026-12-25 10:49 KST from [`b3ea075`](https://github.com/BenHyun/Kern/commit/b3ea075e6b34b41b693ecdf8ada2b17d53baa2dc)
 
 > This is test firmware, not signed with the official release keys. All of it is based on Kern 0.0.23. Do not use it for wallets that hold real funds.
 
@@ -26,6 +26,17 @@ Firmware built from this fork of Kern, newest first. The source is on [`Guition_
 The part after the board name is the commit, so files of different builds cannot be mixed up. `SHA256SUMS` lists the checksum of every ZIP. The ZIPs hold what is needed for flashing. The debug files (`.elf`, `.map`) were left out to keep this branch small.
 
 ## Builds
+
+### Guide pages before the camera
+
+- **Commit**: [`b3ea075`](https://github.com/BenHyun/Kern/commit/b3ea075e6b34b41b693ecdf8ada2b17d53baa2dc) on `Guition_7`
+- **What it contains**: the dice scan, **From Metal Plate** and **From Blank Plate** first show a picture of what they read and how to prepare it. A tap goes on to the camera. Has everything from the builds below.
+- **Checked**: works on the 7-inch board
+- **Build log**: [run 51704027527](https://github.com/BenHyun/Kern/actions/runs/51704027527), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-25 10:49 | 3.4 MB | [kern-guition_7_v3-b3ea075.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-25_1049_b3ea075/kern-guition_7_v3-b3ea075.zip) |
 
 ### Reading blank plates with the camera
 
