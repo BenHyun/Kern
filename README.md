@@ -23,7 +23,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 
 ### Commit by commit
 
-Oldest first. All of this work was done on 2026-12-24.
+Oldest first. Commits 1 to 12 are from 2026-12-24, 13 is from 2026-12-25.
 
 1. **Read 50 dice from one photo to make a mnemonic** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
    Adds a camera button to the dice page. It reads only the top faces of dice that lie scattered or touch each other, and leaves out the dots on their sides. The numbers are shown on the photo, where each one can be corrected, removed or added; uncertain dice are orange. Rolls are used in the order they lie, never sorted by value, which would lose entropy.<br>
@@ -62,7 +62,7 @@ Oldest first. All of this work was done on 2026-12-24.
    Main files: `main/pages/home/backup/mnemonic_plate.c`, `main/ui/word_grid.c`
 13. **Reading blank plates with the camera** ([`1cb2aee`](https://github.com/BenHyun/Kern/commit/1cb2aee2cd35c5b04e8c05a6b55fca09a7eec1f9))<br>
    **Load Mnemonic > From Blank Plate** reads the layout from the previous commit. The 25 guide dots show where every square is, so punches that are slightly off are still read. Holes and dents both work, held any way up. 24 words are read off two plates, and the checksum tells which one comes first. Every row can be compared with the photo and corrected.<br>
-   Files: `main/utils/guide_dots.c`, `main/utils/seed_plate.c`, `main/pages/load_mnemonic/plate_scan.c`
+   Main files: `main/utils/guide_dots.c`, `main/utils/seed_plate.c`, `main/pages/load_mnemonic/plate_scan.c`
 
 ---
 
