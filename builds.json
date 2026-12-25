@@ -1,0 +1,148 @@
+{
+ "builds": [
+  {
+   "run": 51697532636,
+   "commit": "1cb2aee2cd35c5b04e8c05a6b55fca09a7eec1f9",
+   "branch": "Guition_7",
+   "folder": "2026-12-25_0959_1cb2aee",
+   "title": "Reading blank plates with the camera",
+   "description": "adds **Load Mnemonic > From Blank Plate**, which reads a plate without squares by its 25 guide dots. 24 words are read off two plates. Has everything from the builds below.",
+   "checked": "works on the 7-inch board"
+  },
+  {
+   "run": 51592571861,
+   "commit": "d78bbb0585d93aff01d329dc5dbfa7980e61c0e6",
+   "branch": "check-guition-43 (deleted)",
+   "folder": "2026-12-24_2220_d78bbb0",
+   "title": "Waveshare boards, same features as `f49ea51`",
+   "description": "dice scan with one-by-one check, dotted QR codes, metal plates and the blank plate backup page, for the Waveshare boards.",
+   "checked": "builds, and the simulator at each board's screen size. Not on a real board",
+   "note": "The app is the same as in `f49ea51`. The commit only changed which boards are built, on a temporary branch that has since been deleted."
+  },
+  {
+   "run": 51592318526,
+   "commit": "ce4d9d5c7ed0b0e6028e21d6e13959e2b096d387",
+   "branch": "check-guition-43 (deleted)",
+   "folder": "2026-12-24_2218_ce4d9d5",
+   "title": "4.3-inch Guition, same features as `f49ea51`",
+   "description": "dice scan with one-by-one check, dotted QR codes, metal plates and the blank plate backup page, for the 4.3-inch board.",
+   "checked": "builds, and the simulator at 480x800. Not on a real board",
+   "note": "The app is the same as in `f49ea51`. The commit only changed which boards are built, on a temporary branch that has since been deleted."
+  },
+  {
+   "run": 51585334799,
+   "commit": "f49ea51e9e5c119f49065601a430e7884cda1bef",
+   "branch": "Guition_7",
+   "folder": "2026-12-24_2135_f49ea51",
+   "title": "Backup page for blank plates",
+   "description": "adds **Back Up > Blank Plate**, which shows the dots to punch on a plate without squares.",
+   "checked": "only in the simulator and automatic tests"
+  },
+  {
+   "run": 51581863631,
+   "commit": "7c156d4a25c4edc1186198176bc9aaf160a74eef",
+   "branch": "Guition_7",
+   "folder": "2026-12-24_2113_7c156d4",
+   "title": "Metal plates with the columns reversed",
+   "description": "also supports metal plates whose columns run from 1 to 2048.",
+   "checked": "only in the simulator and automatic tests"
+  },
+  {
+   "run": 51580678418,
+   "commit": "4d3f682c15198700f8de4f4b765b60fec95b105d",
+   "branch": "Guition_7",
+   "folder": "2026-12-24_2106_4d3f682",
+   "title": "Metal seed plates",
+   "description": "adds **Back Up > Metal Plate** and **Load Mnemonic > From Metal Plate**.",
+   "checked": "only in the simulator and automatic tests",
+   "note": "Plates whose columns run from 1 to 2048 are read and shown wrong. Use a newer build for those."
+  },
+  {
+   "run": 51555538026,
+   "commit": "6ec1a48b1d4dd1e50e8444976643dc30b9aadeb3",
+   "branch": "Guition_7",
+   "folder": "2026-12-24_1833_6ec1a48",
+   "title": "QR codes marked by hand as dots",
+   "description": "the QR scanner also reads a SeedQR marked as one dot per module.",
+   "checked": "only in the simulator and automatic tests"
+  },
+  {
+   "run": 51541396844,
+   "commit": "638f14ef13e6bf26113f3403dfb987c06d9c75d1",
+   "branch": "Guition_7",
+   "folder": "2026-12-24_1708_638f14e",
+   "title": "Camera rotation off by default",
+   "description": "shows the camera picture without the 180 degree turn.",
+   "checked": "only in the simulator and automatic tests"
+  },
+  {
+   "run": 51531198876,
+   "commit": "7671d6702d51ba8139ef77b18e28912568c45de6",
+   "branch": "Guition_7",
+   "folder": "2026-12-24_1602_7671d67",
+   "title": "Checking the dice one by one",
+   "description": "shows each die enlarged beside the number that was read, to confirm or correct it.",
+   "checked": "only in the simulator and automatic tests",
+   "note": "The camera picture is turned by 180 degrees, which was the wrong way round on the test board."
+  },
+  {
+   "run": 51527873586,
+   "commit": "da1863500871432b69142989c0c5be35305e9edf",
+   "branch": "Guition_7",
+   "folder": "2026-12-24_1539_da18635",
+   "title": "Dice scan on the 7-inch board",
+   "description": "adds the dice scan to the 7-inch board and turns the camera picture by 180 degrees.",
+   "checked": "the dice scan works on the 7-inch board",
+   "note": "The camera picture was the wrong way round on the test board."
+  },
+  {
+   "run": 51522904046,
+   "commit": "cefe7754ac63daff0366c2ee58be5f3dc5dd8fd5",
+   "branch": "Guition_7",
+   "folder": "2026-12-24_1507_cefe775",
+   "title": "First firmware for the 7-inch board",
+   "description": "plain Kern with support for the JC1060P470C_I_W_Y. No dice scan yet.",
+   "checked": "screen, touch and QR scanning work on the 7-inch board"
+  },
+  {
+   "run": 51521657458,
+   "commit": "cb7fbba788a5be14104e52523aa220a30f9c1404",
+   "branch": "Guition_7",
+   "folder": "2026-12-24_1459_cb7fbba",
+   "title": "First version of the 7-inch branch, other boards",
+   "description": "plain Kern from the first version of the 7-inch branch.",
+   "checked": "builds only",
+   "note": "The run was stopped early, so only these boards were finished and there is no 7-inch firmware here."
+  },
+  {
+   "run": 51512762807,
+   "commit": "a47f837258974f2afa1bae82064093e07ae9e01f",
+   "branch": "Dice_Claude (deleted)",
+   "folder": "2026-12-24_1404_a47f837",
+   "title": "First dice scan, all boards",
+   "description": "reads 50 loose dice from one photo to make a mnemonic.",
+   "checked": "only in the simulator and automatic tests",
+   "note": "No support for the 7-inch Guition board."
+  },
+  {
+   "run": 51507562804,
+   "commit": "46dde5324f609fc28893d563eb3e811f97968131",
+   "branch": "feature/dice-camera-auto (deleted)",
+   "folder": "2026-12-24_1321_46dde53",
+   "title": "Earlier dice scanner, automatic",
+   "description": "an earlier dice scanner, replaced by the one in `a47f837`.",
+   "checked": "builds only",
+   "note": "Needs a dark background and gaps between the dice."
+  },
+  {
+   "run": 51501946079,
+   "commit": "567ddce0d3253caad03e671f7714be03388e09d8",
+   "branch": "feature/dice-camera-scan (deleted)",
+   "folder": "2026-12-24_1258_567ddce",
+   "title": "Earlier dice scanner, first version",
+   "description": "the first attempt at reading dice with the camera, replaced by the one in `a47f837`.",
+   "checked": "builds only",
+   "note": "The run was stopped early, so only this board was finished."
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+name: Collect firmware
+# Adds the firmware of the builds listed in builds.json to this branch.
+on:
+  push:
+    branches: [firmware]
+    paths: [builds.json, collect.py, .github/workflows/collect.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency: collect
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Download, check and list the firmware
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python3 collect.py
+    - name: Commit
+      run: |
+        git config user.name Ben
+        git config user.email ben@example.invalid
+        git add -A
+        git diff --cached --quiet && exit 0
+        git commit -q -m "Add firmware and update the list"
+        git push origin HEAD:firmware
