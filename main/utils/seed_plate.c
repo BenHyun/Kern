@@ -1,5 +1,6 @@
 #include "seed_plate.h"
 #include "blob_grid.h"
+#include "guide_dots.h"
 #include "secure_mem.h"
 #include <math.h>
 #include <stdlib.h>
@@ -201,6 +202,36 @@ static void to_frame(const seed_plate_t *plate, float column, float row,
   *y = (m[3] * column + m[4] * row + m[5]) / w;
 }
 
+// From (column, row) of the reading to those as found
+static void find_square(const seed_plate_t *plate, float *column, float *row) {
+  float c = *column + (float)plate->label_column;
+  float r = *row + (float)plate->label_row;
+  if (plate->mirrored) {
+    float swap = c;
+    c = r;
+    r = swap;
+  }
+  float right = (float)(plate->width - 1), bottom = (float)(plate->height - 1);
+  switch (plate->turns) {
+  case 0:
+    *column = c;
+    *row = r;
+    break;
+  case 1:
+    *column = r;
+    *row = bottom - c;
+    break;
+  case 2:
+    *column = right - c;
+    *row = bottom - r;
+    break;
+  default:
+    *column = right - r;
+    *row = c;
+    break;
+  }
+}
+
 // --- Marks ---------------------------------------------------------------
 
 static int compare_levels(const void *a, const void *b) {
@@ -348,15 +379,231 @@ static bool detect(const uint8_t *gray, int size, int scale,
 
 // A quarter turn makes rows of the columns, which works if there are 12 or 13.
 static bool can_turn(const seed_plate_t *plate, int turns) {
+  if (plate->blank)
+    return plate->guided_turns >> turns & 1;
   return turns % 2 == 0 || plate->height <= COLUMNS;
 }
 
-bool seed_plate_detect(const uint8_t *gray, int size, seed_plate_t *plate) {
-  if (!gray || !plate || size < 1)
+// --- Blank plates --------------------------------------------------------
+
+#define NEAR_NEXT 0.32f // Of a step, off its place: may belong to the next
+#define FAINT 0.35f     // Of a typical dot
+#define MAX_BESIDE 5
+#define BLANK_MAX_MARKS 150 // With the guide dots. More: one in every square
+
+static bool find_round_dots(blob_grid_t *g) {
+  int pixels = g->size * g->size;
+  float side = (float)g->size / 16.0f;
+  g->count = 0;
+  for (int i = 0; i < pixels && g->count < BLOB_GRID_MAX_BLOBS; i++) {
+    if (g->mask[i] != 1)
+      continue;
+    blob_t b = blob_grid_collect(g, i);
+    float w = (float)(b.x1 - b.x0 + 1), h = (float)(b.y1 - b.y0 + 1);
+    if (b.mass >= 5.0f && b.mass <= side * side && b.mass >= 0.35f * w * h &&
+        w < 2.4f * h && h < 2.4f * w)
+      g->blobs[g->count++] = b;
+  }
+  if (g->count < 2 * GUIDE_DOTS_SIDE)
+    return false;
+  float typical = blob_grid_typical_mass(g);
+  int kept = 0;
+  for (int i = 0; i < g->count; i++)
+    if (g->blobs[i].mass > 0.2f * typical && g->blobs[i].mass < 4.0f * typical)
+      g->blobs[kept++] = g->blobs[i];
+  g->count = kept;
+  return kept >= 2 * GUIDE_DOTS_SIDE;
+}
+
+// The way back from the frame to the grid
+static bool frame_to_grid(const seed_plate_t *plate, grid_map_t *to_grid) {
+  const float *t = plate->to_frame;
+  grid_map_t map;
+  for (int i = 0; i < 8; i++)
+    map.m[i] = t[i] / t[8];
+  return grid_map_invert(&map, to_grid);
+}
+
+// The marks are on the grid as well as the guide dots, and place it better far
+// from those. Takes the ones up to `depth` places from the nearest guide dots.
+static void refine_grid(const blob_grid_t *g, seed_plate_t *plate, int depth) {
+  grid_point_t from[GUIDE_DOTS_SIDE * GUIDE_DOTS_SIDE],
+      to[GUIDE_DOTS_SIDE * GUIDE_DOTS_SIDE];
+  grid_map_t to_grid, map;
+  float x0, y0;
+  int n = 0;
+  if (!frame_to_grid(plate, &to_grid))
+    return;
+  to_frame(plate, 0, 0, &x0, &y0);
+  for (int i = 0; i < g->count && n < GUIDE_DOTS_SIDE * GUIDE_DOTS_SIDE; i++) {
+    float u, v;
+    grid_map_apply(&to_grid, g->blobs[i].x, g->blobs[i].y, &u, &v);
+    float c = roundf(u), r = roundf(v);
+    if (c < 0 || r < 0 || c >= GUIDE_DOTS_SIDE || r >= GUIDE_DOTS_SIDE ||
+        (c > (float)depth && r > (float)depth) || fabsf(u - c) > NEAR_NEXT ||
+        fabsf(v - r) > NEAR_NEXT)
+      continue;
+    from[n] = (grid_point_t){c, r};
+    to[n++] = (grid_point_t){g->blobs[i].x - x0, g->blobs[i].y - y0};
+  }
+  if (n >= 2 * GUIDE_DOTS_SIDE - 3 && grid_map_fit(from, to, n, &map)) {
+    for (int c = 0; c < 3; c++) {
+      float last = c < 2 ? map.m[6 + c] : 1.0f;
+      plate->to_frame[c] = map.m[c] + x0 * last;
+      plate->to_frame[3 + c] = map.m[3 + c] + y0 * last;
+      plate->to_frame[6 + c] = last;
+    }
+  }
+  secure_memzero(from, sizeof(from));
+  secure_memzero(to, sizeof(to));
+}
+
+// Puts each dot in the place it is nearest to, and points out what could be
+// taken either way.
+static bool place_dots(work_t *w, seed_plate_t *plate) {
+  const blob_grid_t *g = &w->grid;
+  grid_map_t to_grid;
+  if (!frame_to_grid(plate, &to_grid))
+    return false;
+  int n = GUIDE_DOTS_SIDE, marks = 0, beside[4] = {0};
+  float typical = blob_grid_typical_mass(g);
+  for (int i = 0; i < g->count; i++) {
+    float u, v;
+    grid_map_apply(&to_grid, g->blobs[i].x, g->blobs[i].y, &u, &v);
+    float end = (float)n - 0.5f;
+    if (!(u > -0.5f && v > -0.5f && u < end && v < end)) {
+      // Next to the grid and in line with it
+      if (u > -0.5f && u < end && fabsf(u - roundf(u)) < NEAR_NEXT)
+        beside[v < 0 ? 0 : 1] += v > -1.4f && v < end + 0.9f;
+      else if (v > -0.5f && v < end && fabsf(v - roundf(v)) < NEAR_NEXT)
+        beside[u < 0 ? 2 : 3] += u > -1.4f && u < end + 0.9f;
+      continue;
+    }
+    int c = (int)roundf(u), r = (int)roundf(v);
+    float du = u - (float)c, dv = v - (float)r;
+    marks += !plate->marked[r][c];
+    // Two in one place: one of them may be meant for the next.
+    bool doubt = plate->marked[r][c] || g->blobs[i].mass < FAINT * typical;
+    plate->marked[r][c] = true;
+    int nc = fabsf(du) > NEAR_NEXT ? c + (du > 0 ? 1 : -1) : c;
+    int nr = fabsf(dv) > NEAR_NEXT ? r + (dv > 0 ? 1 : -1) : r;
+    if (nc != c || nr != r) {
+      doubt = true;
+      if (nc >= 0 && nr >= 0 && nc < n && nr < n)
+        plate->uncertain[nr][nc] = true;
+    }
+    plate->uncertain[r][c] |= doubt;
+  }
+  // A row of marks was taken for guide dots if there is more beyond it.
+  for (int i = 0; i < 4; i++)
+    if (beside[i] >= MAX_BESIDE)
+      return false;
+  return marks < BLANK_MAX_MARKS;
+}
+
+// Which ends could be up: those that have the guide dots at the top and left.
+static bool find_guided_turns(seed_plate_t *plate) {
+  plate->label_row = plate->label_column = 1;
+  for (int turns = 0; turns < 4; turns++) {
+    int top = 0, left = 0;
+    plate->turns = turns;
+    for (int i = -1; i < BITS; i++) {
+      float c = (float)i, r = -1.0f;
+      find_square(plate, &c, &r);
+      top += plate->marked[(int)r][(int)c];
+      c = -1.0f;
+      r = (float)i;
+      find_square(plate, &c, &r);
+      left += plate->marked[(int)r][(int)c];
+    }
+    if (top >= GUIDE_DOTS_SIDE - 1 && left >= GUIDE_DOTS_SIDE - 1)
+      plate->guided_turns |= (uint8_t)(1u << turns);
+  }
+  return plate->guided_turns != 0;
+}
+
+// Marks too faint to be found as dots are at least pointed out.
+static void doubt_faint_marks(const work_t *w, seed_plate_t *plate) {
+  float marked[GUIDE_DOTS_SIDE * GUIDE_DOTS_SIDE];
+  int count = 0;
+  for (int r = 0; r < GUIDE_DOTS_SIDE; r++)
+    for (int c = 0; c < GUIDE_DOTS_SIDE; c++)
+      if (plate->marked[r][c])
+        marked[count++] = mark_size(&w->grid, plate, r, c);
+  qsort(marked, (size_t)count, sizeof(marked[0]), compare_sizes);
+  float limit = 0.5f * marked[count / 4];
+  for (int r = 0; r < GUIDE_DOTS_SIDE; r++)
+    for (int c = 0; c < GUIDE_DOTS_SIDE; c++)
+      if (!plate->marked[r][c] && mark_size(&w->grid, plate, r, c) > limit)
+        plate->uncertain[r][c] = true;
+}
+
+static bool find_blank(work_t *w, seed_plate_t *plate) {
+  if (!find_round_dots(&w->grid))
     return false;
   secure_memzero(plate, sizeof(*plate));
-  if (!detect(gray, size, 1, plate) && !detect(gray, size, 2, plate))
+  plate->blank = true;
+  plate->height = plate->width = GUIDE_DOTS_SIDE;
+  if (!guide_dots_find(&w->grid, plate->to_frame))
     return false;
+  for (int depth = 1; depth < GUIDE_DOTS_SIDE; depth++)
+    refine_grid(&w->grid, plate, depth);
+  return place_dots(w, plate) && find_guided_turns(plate);
+}
+
+static int count_doubts(const seed_plate_t *plate) {
+  int n = 0;
+  for (int r = 0; r < plate->height; r++)
+    for (int c = 0; c < plate->width; c++)
+      n += plate->uncertain[r][c];
+  return n;
+}
+
+static bool detect_blank(const uint8_t *gray, int size, seed_plate_t *plate) {
+  work_t *w = PLATE_MALLOC(sizeof(*w));
+  if (!w)
+    return false;
+  // Holes are dark, unless there is light behind them. Dents are dark on one
+  // side and shine on the other. What leaves the least in doubt is right.
+  static const struct {
+    float ratio;
+    bool bright, fold;
+  } levels[] = {{0.7f, false, false},  {0.82f, false, false},
+                {0.55f, false, false}, {1.3f, true, false},
+                {0.75f, false, true},  {0.6f, false, true}};
+  int fewest = -1;
+  seed_plate_t found = {0};
+  if (blob_grid_init(&w->grid, size)) {
+    for (size_t i = 0; i < sizeof(levels) / sizeof(levels[0]) && fewest != 0;
+         i++) {
+      memcpy(w->grid.gray, gray, (size_t)size * (size_t)size);
+      if (levels[i].fold)
+        blob_grid_fold(&w->grid, gray, size / 66);
+      blob_grid_threshold(&w->grid, levels[i].ratio, levels[i].bright);
+      bool here = false;
+      for (int k = 0; k < 3 && !here; k++) {
+        blob_grid_erode(&w->grid);
+        here = find_blank(w, &found);
+      }
+      if (!here)
+        continue;
+      memcpy(w->grid.gray, gray, (size_t)size * (size_t)size);
+      doubt_faint_marks(w, &found);
+      int doubts = count_doubts(&found);
+      if (fewest < 0 || doubts < fewest) {
+        fewest = doubts;
+        *plate = found;
+      }
+    }
+    blob_grid_free(&w->grid);
+  }
+  secure_memzero(&found, sizeof(found));
+  secure_memzero(w, sizeof(*w));
+  free(w);
+  return fewest >= 0;
+}
+
+static void select_upright(seed_plate_t *plate) {
   float steepest = -INFINITY;
   for (int turns = 0; turns < 4; turns++) {
     if (!can_turn(plate, turns))
@@ -372,13 +619,48 @@ bool seed_plate_detect(const uint8_t *gray, int size, seed_plate_t *plate) {
     }
   }
   seed_plate_read(plate, 0);
+}
+
+bool seed_plate_detect(const uint8_t *gray, int size, seed_plate_t *plate) {
+  if (!gray || !plate || size < 1)
+    return false;
+  secure_memzero(plate, sizeof(*plate));
+  if (!detect(gray, size, 1, plate) && !detect(gray, size, 2, plate))
+    return false;
+  select_upright(plate);
   return true;
+}
+
+bool seed_plate_detect_blank(const uint8_t *gray, int size,
+                             seed_plate_t *plate) {
+  if (!gray || !plate || size < 1)
+    return false;
+  bool found = detect_blank(gray, size, plate);
+  if (found)
+    select_upright(plate);
+  else
+    secure_memzero(plate, sizeof(*plate));
+  return found;
 }
 
 // Selects reading number `wanted`, or counts them all if it is negative.
 static int select_reading(seed_plate_t *plate, int wanted) {
   static const int order[] = {0, 2, 1, 3};
   int count = 0;
+  // From the back, rows are columns: the guide dots look the same.
+  for (int i = 0; i < 8 && plate->blank; i++) {
+    int turns = (plate->first_turns + order[i % 4]) % 4;
+    if (!can_turn(plate, turns) || count++ != wanted)
+      continue;
+    plate->turns = turns;
+    plate->mirrored = i >= 4;
+    plate->reversed = false;
+    plate->label_row = plate->label_column = 1;
+    plate->rows = BITS;
+    return count;
+  }
+  if (plate->blank)
+    return count;
   for (int reversed = 0; reversed < 2; reversed++) {
     for (int i = 0; i < 4; i++) {
       int turns = (plate->first_turns + order[i]) % 4;
@@ -405,37 +687,15 @@ static int select_reading(seed_plate_t *plate, int wanted) {
 }
 
 int seed_plate_readings(const seed_plate_t *plate) {
-  seed_plate_t copy = {.height = plate->height, .width = plate->width};
+  seed_plate_t copy = {.height = plate->height,
+                       .width = plate->width,
+                       .blank = plate->blank,
+                       .guided_turns = plate->guided_turns};
   return select_reading(&copy, -1);
 }
 
 void seed_plate_read(seed_plate_t *plate, int reading) {
   select_reading(plate, reading);
-}
-
-// From (column, row) of the reading to those as found
-static void find_square(const seed_plate_t *plate, float *column, float *row) {
-  float c = *column + (float)plate->label_column;
-  float r = *row + (float)plate->label_row;
-  float right = (float)(plate->width - 1), bottom = (float)(plate->height - 1);
-  switch (plate->turns) {
-  case 0:
-    *column = c;
-    *row = r;
-    break;
-  case 1:
-    *column = r;
-    *row = bottom - c;
-    break;
-  case 2:
-    *column = right - c;
-    *row = bottom - r;
-    break;
-  default:
-    *column = right - r;
-    *row = c;
-    break;
-  }
 }
 
 static uint16_t to_bits(const seed_plate_t *plate,

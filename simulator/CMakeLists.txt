@@ -154,6 +154,7 @@ set(APP_UTIL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/camera_pipeline.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/blob_grid.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/dice_detect.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/guide_dots.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/seed_plate.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/dice_quality.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/estimated_entropy.c

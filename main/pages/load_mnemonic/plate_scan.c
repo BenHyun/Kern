@@ -20,11 +20,13 @@
 #include <wally_bip39.h>
 
 #define UI_TIMER_MS 30
-#define DETECT_STACK_BYTES 12288
+#define DETECT_STACK_BYTES 16384
 #define MAX_MNEMONIC_LEN 256
 #define BITS SEED_PLATE_BITS
 // Rows of the plate shown around the one being compared
 #define STRIP_ROWS 1.7f
+#define MAX_SHOTS 2 // Blank plates: 24 words take two
+#define PER_PLATE WORD_GRID_PLATE_WORDS
 
 enum { KEY_PREVIOUS, KEY_NEXT };
 static const char *const move_map[] = {LV_SYMBOL_LEFT, LV_SYMBOL_RIGHT, ""};
@@ -39,8 +41,14 @@ static struct {
   mnemonic_editor_select_cb_t select_callback;
   const char *action_label;
 
-  photo_t photo;
-  seed_plate_t plate;
+  bool blank; // Reads plates without squares
+  struct {
+    photo_t photo;
+    seed_plate_t plate;
+  } shots[MAX_SHOTS];
+  size_t shot;  // The one being taken or read
+  size_t taken; // Those that were read
+  bool leave_camera;
   int reading_index;
   bool reading; // The worker is running
   volatile bool detect_done;
@@ -54,6 +62,7 @@ static struct {
   lv_obj_t *grid;
   lv_obj_t *hint;
   lv_obj_t *use_button;
+  lv_obj_t *order_label;
 
   // Going through the rows one by one, on top of the review
   struct {
@@ -75,7 +84,14 @@ static void show_camera(void);
 
 // --- Reading -------------------------------------------------------------
 
-static size_t word_rows(void) { return s.plate.rows >= 24 ? 24 : 12; }
+static size_t word_rows(void) {
+  if (s.blank)
+    return s.taken > 1 ? MAX_SHOTS * PER_PLATE : PER_PLATE;
+  return s.shots[0].plate.rows >= 24 ? 24 : 12;
+}
+
+// The columns of a blank plate always go from 2048 to 1.
+static bool reversed(void) { return s.shots[0].plate.reversed; }
 
 // Word counts go up in threes; the rows after the last word are empty.
 static size_t count_words(void) {
@@ -90,8 +106,8 @@ static void take_rows(void) {
   secure_memzero(s.rows, sizeof(s.rows));
   secure_memzero(s.checked, sizeof(s.checked));
   for (size_t i = 0; i < word_rows(); i++) {
-    s.rows[i].number = seed_plate_number(&s.plate, (int)i);
-    s.rows[i].doubt = seed_plate_doubt(&s.plate, (int)i);
+    s.rows[i].number = seed_plate_number(&s.shots[0].plate, (int)i);
+    s.rows[i].doubt = seed_plate_doubt(&s.shots[0].plate, (int)i);
   }
   s.count = count_words();
 }
@@ -130,7 +146,7 @@ static size_t valid_words(void) {
 
 static void read_plate(int reading) {
   s.reading_index = reading;
-  seed_plate_read(&s.plate, reading);
+  seed_plate_read(&s.shots[0].plate, reading);
   take_rows();
 }
 
@@ -138,7 +154,7 @@ static void read_plate(int reading) {
 // several: upside down with the columns the wrong way round, a plate has the
 // same words in reverse order.
 static bool find_reading(void) {
-  int readings = seed_plate_readings(&s.plate), best = 0, right = 0;
+  int readings = seed_plate_readings(&s.shots[0].plate), best = 0, right = 0;
   float best_score = -1.0f;
   for (int i = 0; i < readings; i++) {
     read_plate(i);
@@ -157,12 +173,87 @@ static bool find_reading(void) {
   return right <= 1;
 }
 
+// --- Blank plates
+
+static void read_blank(int reading) {
+  seed_plate_t *plate = &s.shots[s.shot].plate;
+  size_t first = s.shot * PER_PLATE;
+  seed_plate_read(plate, reading);
+  for (size_t i = 0; i < PER_PLATE; i++) {
+    s.rows[first + i].number = seed_plate_number(plate, (int)i);
+    s.rows[first + i].doubt = seed_plate_doubt(plate, (int)i);
+    s.checked[first + i] = false;
+  }
+}
+
+// The guide dots tell which end is up, but not whether the plate is seen from
+// the back, through its holes. Returns false if the words make sense both ways.
+static bool find_blank_reading(void) {
+  int readings = seed_plate_readings(&s.shots[s.shot].plate), best = 0;
+  int right = 0;
+  float best_score = -1.0f;
+  for (int i = 0; i < readings; i++) {
+    read_blank(i);
+    float score = 0;
+    for (size_t k = 0; k < PER_PLATE; k++)
+      score += word_grid_word(s.rows[s.shot * PER_PLATE + k].number) != NULL;
+    s.count = PER_PLATE;
+    if (s.shot == 0 && checksum_ok()) {
+      score += PER_PLATE;
+      right++;
+    }
+    if (score > best_score) {
+      best_score = score;
+      best = i;
+    }
+  }
+  read_blank(best);
+  return right <= 1;
+}
+
+static void swap_plates(void) {
+  for (size_t i = 0; i < PER_PLATE; i++) {
+    word_grid_row_t row = s.rows[i];
+    s.rows[i] = s.rows[PER_PLATE + i];
+    s.rows[PER_PLATE + i] = row;
+    bool checked = s.checked[i];
+    s.checked[i] = s.checked[PER_PLATE + i];
+    s.checked[PER_PLATE + i] = checked;
+    secure_memzero(&row, sizeof(row));
+  }
+  photo_t photo = s.shots[0].photo;
+  s.shots[0].photo = s.shots[1].photo;
+  s.shots[1].photo = photo;
+  seed_plate_t plate = s.shots[0].plate;
+  s.shots[0].plate = s.shots[1].plate;
+  s.shots[1].plate = plate;
+  secure_memzero(&plate, sizeof(plate));
+  s.count = count_words();
+}
+
+typedef enum { ORDER_KEPT, ORDER_SWAPPED, ORDER_UNCLEAR } plate_order_t;
+
+// Nothing on the plates says which comes first, but the checksum does.
+static plate_order_t order_plates(void) {
+  s.count = count_words();
+  bool kept = checksum_ok();
+  swap_plates();
+  bool swapped = checksum_ok();
+  if (swapped && !kept)
+    return ORDER_SWAPPED;
+  swap_plates();
+  return kept && !swapped ? ORDER_KEPT : ORDER_UNCLEAR;
+}
+
 static void detect_worker(void) {
-  uint8_t *gray = photo_to_gray(&s.photo);
+  const photo_t *photo = &s.shots[s.shot].photo;
+  seed_plate_t *plate = &s.shots[s.shot].plate;
+  uint8_t *gray = photo_to_gray(photo);
   if (!gray)
     return;
-  s.detect_ok = seed_plate_detect(gray, (int)s.photo.size, &s.plate);
-  SECURE_FREE_BUFFER(gray, (size_t)s.photo.size * s.photo.size);
+  s.detect_ok = s.blank ? seed_plate_detect_blank(gray, (int)photo->size, plate)
+                        : seed_plate_detect(gray, (int)photo->size, plate);
+  SECURE_FREE_BUFFER(gray, (size_t)photo->size * photo->size);
 }
 
 // --- Review --------------------------------------------------------------
@@ -188,7 +279,10 @@ static void refresh_review(void) {
   lv_label_set_text(s.title, text);
 
   bool words = all_words();
-  if (words && !checksum_ok())
+  bool wrong = words && !checksum_ok();
+  if (wrong && s.blank && s.taken < MAX_SHOTS)
+    snprintf(text, sizeof(text), "Not 12 words alone: is there a plate 2?");
+  else if (wrong)
     snprintf(text, sizeof(text), "Checksum wrong: check the rows");
   else if (checked == s.count)
     snprintf(text, sizeof(text), "All rows checked");
@@ -199,7 +293,9 @@ static void refresh_review(void) {
              (unsigned)s.count);
   lv_label_set_text(s.hint, text);
   enable(s.use_button, words);
-  word_grid_set_reversed(s.grid, s.plate.reversed);
+  word_grid_set_reversed(s.grid, reversed());
+  if (s.blank)
+    lv_label_set_text(s.order_label, s.taken < MAX_SHOTS ? "Plate 2" : "Swap");
   word_grid_refresh(s.grid, s.count);
 }
 
@@ -227,11 +323,23 @@ static void open_editor(bool confirmed, void *user_data) {
 static void ask_use(void) {
   // The order of the words is not in the squares, only in the labels.
   char message[160];
-  snprintf(message, sizeof(message),
-           "Does every row match the plate?\nIts row 1 is \"%s\", and its "
-           "columns go from %s.",
-           word_grid_word(s.rows[0].number),
-           s.plate.reversed ? "1 to 2048" : "2048 to 1");
+  if (s.blank && s.taken < MAX_SHOTS)
+    snprintf(message, sizeof(message),
+             "Does every row match the plate, and is it the only one?\n"
+             "Its row 1 is \"%s\".",
+             word_grid_word(s.rows[0].number));
+  else if (s.blank)
+    snprintf(message, sizeof(message),
+             "Does every row match the plates?\nPlate 1 starts with \"%s\", "
+             "plate 2 with \"%s\".",
+             word_grid_word(s.rows[0].number),
+             word_grid_word(s.rows[PER_PLATE].number));
+  else
+    snprintf(message, sizeof(message),
+             "Does every row match the plate?\nIts row 1 is \"%s\", and its "
+             "columns go from %s.",
+             word_grid_word(s.rows[0].number),
+             reversed() ? "1 to 2048" : "2048 to 1");
   dialog_show_confirm(message, open_editor, NULL, DIALOG_STYLE_OVERLAY);
   secure_memzero(message, sizeof(message));
 }
@@ -244,8 +352,19 @@ static void use_cb(lv_event_t *e) {
 
 static void order_cb(lv_event_t *e) {
   (void)e;
+  if (s.blank) {
+    if (s.taken < MAX_SHOTS) {
+      s.shot = 1;
+      show_camera();
+    } else {
+      swap_plates();
+      refresh_review();
+    }
+    return;
+  }
   // Only to those in which most rows are words.
-  int readings = seed_plate_readings(&s.plate), from = s.reading_index;
+  int readings = seed_plate_readings(&s.shots[0].plate);
+  int from = s.reading_index;
   for (int i = 1; i <= readings; i++) {
     read_plate((from + i) % readings);
     if (valid_words() * 4 >= s.count * 3)
@@ -259,15 +378,18 @@ static void order_cb(lv_event_t *e) {
 // Straightens the row out of the photo, so that each square lies above its key.
 static void draw_strip(void) {
   uint16_t *to = (uint16_t *)s.compare.pixels;
-  const uint16_t *from = (const uint16_t *)s.photo.pixels;
+  size_t shot = s.blank ? s.compare.index / PER_PLATE : 0;
+  const photo_t *photo = &s.shots[shot].photo;
+  const seed_plate_t *plate = &s.shots[shot].plate;
+  const uint16_t *from = (const uint16_t *)photo->pixels;
   int32_t w = (int32_t)s.compare.dsc.header.w;
-  int32_t h = (int32_t)s.compare.dsc.header.h, n = (int32_t)s.photo.size;
+  int32_t h = (int32_t)s.compare.dsc.header.h, n = (int32_t)photo->size;
   for (int32_t y = 0; y < h; y++) {
-    float row = (float)s.compare.index +
+    float row = (float)(s.compare.index - shot * PER_PLATE) +
                 (((float)y + 0.5f) / (float)h - 0.5f) * STRIP_ROWS;
     for (int32_t x = 0; x < w; x++) {
       float px, py;
-      seed_plate_position(&s.plate, ((float)x + 0.5f) / (float)w * BITS - 0.5f,
+      seed_plate_position(plate, ((float)x + 0.5f) / (float)w * BITS - 0.5f,
                           row, &px, &py);
       int32_t ix = (int32_t)floorf(px + 0.5f), iy = (int32_t)floorf(py + 0.5f);
       *to++ = ix < 0 || iy < 0 || ix >= n || iy >= n ? 0 : from[iy * n + ix];
@@ -278,7 +400,7 @@ static void draw_strip(void) {
 
 // The bit of the square or key in this column.
 static uint16_t bit_at(uint32_t column) {
-  return (uint16_t)(1u << (s.plate.reversed ? column : BITS - 1 - column));
+  return (uint16_t)(1u << (reversed() ? column : BITS - 1 - column));
 }
 
 static void refresh_compare(void) {
@@ -429,7 +551,7 @@ static void open_compare(size_t index) {
   lv_obj_set_pos(s.compare.strip, x, top);
 
   for (size_t c = 0; c < BITS; c++)
-    key_map[c] = word_grid_weight(s.plate.reversed ? BITS - 1 - c : c);
+    key_map[c] = word_grid_weight(reversed() ? BITS - 1 - c : c);
   key_map[BITS] = "";
   s.compare.keys = lv_btnmatrix_create(s.compare.screen);
   lv_btnmatrix_set_map(s.compare.keys, key_map);
@@ -469,18 +591,21 @@ static void compare_cb(lv_event_t *e) {
 
 static void retake_confirm_cb(bool confirmed, void *user_data) {
   (void)user_data;
-  if (confirmed)
-    show_camera();
+  if (!confirmed)
+    return;
+  s.shot = 0;
+  show_camera();
 }
 
 static void review_back_cb(lv_event_t *e) {
   (void)e;
-  dialog_show_confirm("Discard this photo and take another?", retake_confirm_cb,
-                      NULL, DIALOG_STYLE_OVERLAY);
+  dialog_show_confirm(s.taken > 1 ? "Discard both photos and start again?"
+                                  : "Discard this photo and take another?",
+                      retake_confirm_cb, NULL, DIALOG_STYLE_OVERLAY);
 }
 
 static void clear_screen(void) {
-  s.title = s.grid = s.hint = s.use_button = NULL;
+  s.title = s.grid = s.hint = s.use_button = s.order_label = NULL;
   lv_obj_clean(s.screen);
   SECURE_FREE_BUFFER(s.compare.pixels, s.compare.bytes);
   secure_memzero(&s.compare, sizeof(s.compare));
@@ -524,7 +649,8 @@ static void show_review(void) {
   s.hint = centred_label(s.screen, theme_font_small(), hint_y);
 
   int32_t unit = (w - 4 * pad) / 4;
-  add_button("Order", false, pad, button_y, unit, button_h, order_cb);
+  s.order_label = lv_obj_get_child(
+      add_button("Order", false, pad, button_y, unit, button_h, order_cb), 0);
   add_button("Check rows", true, 2 * pad + unit, button_y, 2 * unit, button_h,
              compare_cb);
   s.use_button = add_button(LV_SYMBOL_OK, true, 3 * pad + 3 * unit, button_y,
@@ -534,11 +660,15 @@ static void show_review(void) {
 
 // --- Page ----------------------------------------------------------------
 
+static const char *page_title(void) {
+  return !s.blank ? "Metal Plate" : s.shot ? "Plate 2" : "Blank Plate";
+}
+
 static void start_reading(photo_t photo) {
-  s.photo = photo;
+  s.shots[s.shot].photo = photo;
   s.reading = true;
   s.progress =
-      dialog_show_progress("Metal Plate", "Reading...", DIALOG_STYLE_OVERLAY);
+      dialog_show_progress(page_title(), "Reading...", DIALOG_STYLE_OVERLAY);
   s.detect_done = false;
   s.detect_ok = false;
   if (!worker_task_start("seed_plate", DETECT_STACK_BYTES, detect_worker,
@@ -546,21 +676,58 @@ static void start_reading(photo_t photo) {
     s.detect_done = true;
 }
 
+static bool any_marks(size_t first, size_t count) {
+  for (size_t i = first; i < first + count; i++)
+    if (s.rows[i].number)
+      return true;
+  return false;
+}
+
+static void finish_blank(void) {
+  bool sure = find_blank_reading();
+  if (!any_marks(s.shot * PER_PLATE, PER_PLATE)) {
+    dialog_show_error_timeout("Only the guide dots were found.\nHold the plate "
+                              "closer, in even light.",
+                              show_camera, 0);
+    return;
+  }
+  s.taken = s.shot + 1;
+  plate_order_t order = s.taken > 1 ? order_plates() : ORDER_KEPT;
+  show_review();
+  if (!sure)
+    dialog_show_message("Check the words",
+                        "The dots also make sense seen from the back. Compare "
+                        "every row, with the front of the plate up.");
+  else if (order == ORDER_SWAPPED)
+    dialog_show_message("Plates swapped",
+                        "The checksum is right with the second photo as plate "
+                        "1, so the two were swapped.");
+  else if (order == ORDER_UNCLEAR && all_words())
+    dialog_show_message("Check the order",
+                        "The checksum does not tell which plate comes first. "
+                        "Check the rows, and use Swap if they are the wrong "
+                        "way round.");
+}
+
 static void finish_reading(void) {
   worker_task_wait();
   s.reading = false;
   ui_delete_obj(&s.progress);
   if (!s.detect_ok) {
-    dialog_show_error_timeout("No plate found.\nGet all of its squares in "
-                              "view, close and evenly lit.",
-                              show_camera, 0);
+    dialog_show_error_timeout(
+        s.blank ? "No plate found.\nGet the full rows of guide dots in view, "
+                  "close and evenly lit."
+                : "No plate found.\nGet all of its squares in view, close and "
+                  "evenly lit.",
+        show_camera, 0);
+    return;
+  }
+  if (s.blank) {
+    finish_blank();
     return;
   }
   bool sure = find_reading();
-  bool marks = false;
-  for (size_t i = 0; i < s.count; i++)
-    marks |= s.rows[i].number != 0;
-  if (!marks) {
+  if (!any_marks(0, s.count)) {
     dialog_show_error_timeout("No marks found.\nThey must be clearly larger "
                               "than the plate's own dots.",
                               show_camera, 0);
@@ -578,23 +745,40 @@ static void timer_cb(lv_timer_t *timer) {
   (void)timer;
   if (s.reading && s.detect_done)
     finish_reading();
+  if (s.leave_camera) {
+    s.leave_camera = false;
+    photo_capture_stop();
+    s.shot = 0;
+    show_review();
+  }
 }
+
+// Leaving the camera without a plate 2 keeps plate 1. The button that says so
+// is still handling its event, so the timer does it.
+static void leave_second_cb(void) { s.leave_camera = true; }
 
 static void show_camera(void) {
   if (!s.screen)
     return;
   clear_screen();
-  photo_free(&s.photo);
-  secure_memzero(&s.plate, sizeof(s.plate));
-  secure_memzero(s.rows, sizeof(s.rows));
-  s.count = 0;
-  if (!photo_capture_start(s.screen, "Metal Plate",
-                           "Get all squares in view, tap to capture",
-                           start_reading, s.return_callback))
-    dialog_show_error_timeout("Failed to start camera", s.return_callback, 0);
+  for (size_t i = s.shot; i < MAX_SHOTS; i++) {
+    photo_free(&s.shots[i].photo);
+    secure_memzero(&s.shots[i].plate, sizeof(s.shots[i].plate));
+  }
+  size_t kept = s.shot * PER_PLATE;
+  secure_memzero(&s.rows[kept], sizeof(s.rows) - kept * sizeof(s.rows[0]));
+  s.taken = s.shot;
+  s.count = kept;
+  void (*leave)(void) = s.shot ? leave_second_cb : s.return_callback;
+  if (!photo_capture_start(s.screen, page_title(),
+                           s.blank
+                               ? "Get all guide dots in view, tap to capture"
+                               : "Get all squares in view, tap to capture",
+                           start_reading, leave))
+    dialog_show_error_timeout("Failed to start camera", leave, 0);
 }
 
-static void create_page(lv_obj_t *parent, void (*reorder_cb)(void),
+static void create_page(lv_obj_t *parent, bool blank, void (*reorder_cb)(void),
                         void (*success_cb)(void),
                         mnemonic_editor_select_cb_t select_cb,
                         const char *label) {
@@ -602,6 +786,7 @@ static void create_page(lv_obj_t *parent, void (*reorder_cb)(void),
   if (!parent)
     return;
   secure_memzero(&s, sizeof(s));
+  s.blank = blank;
   s.return_callback = reorder_cb;
   s.success_callback = success_cb;
   s.select_callback = select_cb;
@@ -611,17 +796,18 @@ static void create_page(lv_obj_t *parent, void (*reorder_cb)(void),
   show_camera();
 }
 
-void plate_scan_page_create(lv_obj_t *parent, void (*reorder_cb)(void),
+void plate_scan_page_create(lv_obj_t *parent, bool blank,
+                            void (*reorder_cb)(void),
                             void (*success_cb)(void)) {
-  create_page(parent, reorder_cb, success_cb, NULL, NULL);
+  create_page(parent, blank, reorder_cb, success_cb, NULL, NULL);
 }
 
-void plate_scan_page_create_for_selection(lv_obj_t *parent,
+void plate_scan_page_create_for_selection(lv_obj_t *parent, bool blank,
                                           void (*reorder_cb)(void),
                                           mnemonic_editor_select_cb_t select_cb,
                                           const char *action_label) {
   if (select_cb)
-    create_page(parent, reorder_cb, NULL, select_cb, action_label);
+    create_page(parent, blank, reorder_cb, NULL, select_cb, action_label);
 }
 
 void plate_scan_page_show(void) { ui_show(s.screen); }
@@ -642,7 +828,8 @@ void plate_scan_page_destroy(void) {
   if (locked)
     bsp_display_unlock();
   photo_capture_stop();
-  photo_free(&s.photo);
+  for (size_t i = 0; i < MAX_SHOTS; i++)
+    photo_free(&s.shots[i].photo);
   SECURE_FREE_BUFFER(s.compare.pixels, s.compare.bytes);
   secure_memzero(&s, sizeof(s));
 }

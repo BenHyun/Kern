@@ -23,6 +23,10 @@ typedef struct {
 } grid_map_t;
 
 typedef struct {
+  float x, y;
+} grid_point_t;
+
+typedef struct {
   int size;      // Pixels a side
   uint8_t *gray; // The frame, for the caller to fill
   uint8_t *mask;
@@ -36,6 +40,11 @@ void blob_grid_free(blob_grid_t *g); // Wipes too
 
 // Masks what is darker, or brighter, than `ratio` of its surroundings.
 void blob_grid_threshold(blob_grid_t *g, float ratio, bool bright);
+
+// Takes `frame` with what is darker and what is brighter than its surroundings,
+// up to `radius` pixels away, both made dark and smoothed, so that the shaded
+// and the shining side of a dent become one. Uses the mask.
+void blob_grid_fold(blob_grid_t *g, const uint8_t *frame, int radius);
 
 // Masks holes in what is masked, up to BLOB_GRID_QUEUE pixels large. Comes
 // before the first erosion.
@@ -61,6 +70,10 @@ bool blob_grid_fit(const blob_grid_t *g, const blob_t *seed, int min_blobs,
 
 void grid_map_apply(const grid_map_t *map, float x, float y, float *u,
                     float *v);
+// Fits a map that takes each of `from`, grid positions, close to its place in
+// `to`. It needs 5 or more, not all in a line.
+bool grid_map_fit(const grid_point_t *from, const grid_point_t *to, int count,
+                  grid_map_t *map);
 bool grid_map_invert(const grid_map_t *map, grid_map_t *inverse);
 
 #endif // BLOB_GRID_H

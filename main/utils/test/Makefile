@@ -18,8 +18,8 @@ stb_image.o: $(STB)
 test_dice_detect: test_dice_detect.c ../dice_detect.c ../dice_detect.h ../secure_mem.h stb_image.o
 	$(CC) $(CFLAGS) $(INCLUDES) -o $@ test_dice_detect.c ../dice_detect.c stb_image.o -lm
 
-test_seed_plate: test_seed_plate.c ../seed_plate.c ../seed_plate.h ../blob_grid.c ../blob_grid.h ../secure_mem.h stb_image.o
-	$(CC) $(CFLAGS) $(INCLUDES) -o $@ test_seed_plate.c ../seed_plate.c ../blob_grid.c stb_image.o -lm
+test_seed_plate: test_seed_plate.c ../seed_plate.c ../seed_plate.h ../blob_grid.c ../blob_grid.h ../guide_dots.c ../guide_dots.h ../secure_mem.h stb_image.o
+	$(CC) $(CFLAGS) $(INCLUDES) -o $@ test_seed_plate.c ../seed_plate.c ../blob_grid.c ../guide_dots.c stb_image.o -lm
 
 run: $(TARGETS)
 	./test_dice_detect

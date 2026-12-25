@@ -42,11 +42,13 @@ static void show_plate(const char *fixtures, const char *name) {
   sim_video_set_qr_image(path);
 }
 
-static void capture(void) {
-  wait_for("Metal Plate");
+static void capture_titled(const char *title) {
+  wait_for(title);
   run_timers(300);
   tap(theme_screen_width() / 2, theme_screen_height() / 2);
 }
+
+static void capture(void) { capture_titled("Metal Plate"); }
 
 /* The two button matrices of the row page, by their number of keys. */
 static lv_obj_t *matrix(lv_obj_t *root, uint32_t keys) {
@@ -130,7 +132,7 @@ int main(int argc, char *argv[]) {
   show_plate(fixtures, "plate_24");
   assert(app_video_init_once(NULL) == ESP_OK);
 
-  plate_scan_page_create(lv_screen_active(), returned, returned);
+  plate_scan_page_create(lv_screen_active(), false, returned, returned);
   capture();
   wait_for("24 words");
   SHOT("review");
@@ -187,7 +189,7 @@ int main(int argc, char *argv[]) {
       {"plate_12_header", WORDS_12, 12}};
   for (size_t i = 0; i < sizeof(plates) / sizeof(plates[0]); i++) {
     show_plate(fixtures, plates[i].name);
-    plate_scan_page_create(lv_screen_active(), returned, returned);
+    plate_scan_page_create(lv_screen_active(), false, returned, returned);
     capture();
     wait_for(plates[i].count == 24 ? "24 words" : "12 words");
     SHOT(plates[i].name);
@@ -202,7 +204,7 @@ int main(int argc, char *argv[]) {
 
   /* Nothing marked, and no plate at all: back to the camera. */
   show_plate(fixtures, "plate_unmarked");
-  plate_scan_page_create(lv_screen_active(), returned, returned);
+  plate_scan_page_create(lv_screen_active(), false, returned, returned);
   capture();
   for (int i = 0;
        i < 300 && !find(lv_layer_top(), &lv_label_class, NULL) && !label("OK");
@@ -213,11 +215,66 @@ int main(int argc, char *argv[]) {
   plate_scan_page_destroy();
   assert(returns == 0);
 
+  /* A blank plate, also from the back. */
+  for (int back = 0; back < 2; back++) {
+    show_plate(fixtures, back ? "blank_12_back" : "blank_12");
+    plate_scan_page_create(lv_screen_active(), true, returned, returned);
+    capture_titled("Blank Plate");
+    wait_for("12 words");
+    SHOT("blank_review");
+    click("Check rows");
+    SHOT("blank_row");
+    check_rows(WORDS_12, 12, 1);
+    click("Yes");
+    expect_editor(WORDS_12);
+    mnemonic_editor_page_destroy();
+    plate_scan_page_destroy();
+  }
+
+  /* 24 words take two, in whichever order. */
+  for (int swapped = 0; swapped < 2; swapped++) {
+    const char *names[] = {"blank_24_first", "blank_24_second"};
+    show_plate(fixtures, names[swapped]);
+    plate_scan_page_create(lv_screen_active(), true, returned, returned);
+    capture_titled("Blank Plate");
+    wait_for("12 words");
+    assert(label("Not 12 words alone: is there a plate 2?"));
+    SHOT("blank_first");
+    /* Leaving the camera keeps what was read. */
+    click("Plate 2");
+    wait_for("Plate 2");
+    click(LV_SYMBOL_LEFT);
+    wait_for("12 words");
+    show_plate(fixtures, names[!swapped]);
+    click("Plate 2");
+    capture_titled("Plate 2");
+    wait_for("24 words");
+    SHOT("blank_pair");
+    assert(!!label("Plates swapped") == swapped);
+    if (swapped)
+      click("OK");
+    /* The wrong way round, and back again */
+    click("Swap");
+    assert(label("Checksum wrong: check the rows"));
+    click("Swap");
+    assert(!label("Checksum wrong: check the rows"));
+    click("Check rows");
+    check_rows(WORDS_24, 24, 1);
+    SHOT("blank_ask");
+    click("Yes");
+    expect_editor(WORDS_24);
+    mnemonic_editor_page_destroy();
+    plate_scan_page_destroy();
+  }
+  assert(returns == 0);
+
   /* From the menu, for a caller that picks a mnemonic. */
   show_plate(fixtures, "plate_12_side");
   load_menu_page_create_picker(lv_screen_active(), returned, "Pick", 0, "Use",
                                select_mnemonic);
   run_timers(50);
+  assert(label("From Blank Plate"));
+  SHOT("load_menu");
   click("From Metal Plate");
   capture();
   wait_for("12 words");
@@ -228,7 +285,7 @@ int main(int argc, char *argv[]) {
 
   /* Tearing down mid-scan, as a session lock does, is safe at any point. */
   for (uint32_t ms = 0; ms < 200; ms += 20) {
-    plate_scan_page_create(lv_screen_active(), returned, returned);
+    plate_scan_page_create(lv_screen_active(), false, returned, returned);
     wait_for("Metal Plate");
     run_timers(60);
     touch_point = (lv_point_t){width / 2, height / 2};

@@ -1,6 +1,7 @@
 #include "blob_grid.h"
 #include "secure_mem.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef ESP_PLATFORM
 #include <esp_heap_caps.h>
@@ -36,9 +37,11 @@ void blob_grid_free(blob_grid_t *g) {
 
 // --- Blobs ---------------------------------------------------------------
 
-void blob_grid_threshold(blob_grid_t *g, float ratio, bool bright) {
+typedef float around_t[TILES + 1][TILES + 1];
+
+static void measure_around(const blob_grid_t *g, around_t around) {
   int n = g->size;
-  float mean[TILES][TILES], around[TILES + 1][TILES + 1];
+  float mean[TILES][TILES];
   for (int ty = 0; ty < TILES; ty++) {
     for (int tx = 0; tx < TILES; tx++) {
       int x0 = tx * n / TILES, x1 = (tx + 1) * n / TILES;
@@ -67,22 +70,68 @@ void blob_grid_threshold(blob_grid_t *g, float ratio, bool bright) {
       around[ty][tx] = sum / (float)tiles;
     }
   }
+}
+
+// The brightness around a pixel
+static float around_at(const around_t around, float u, float v) {
+  int tx = (int)u, ty = (int)v;
+  u -= (float)tx;
+  v -= (float)ty;
+  float top = around[ty][tx] * (1 - u) + around[ty][tx + 1] * u;
+  float bottom = around[ty + 1][tx] * (1 - u) + around[ty + 1][tx + 1] * u;
+  return top * (1 - v) + bottom * v;
+}
+
+void blob_grid_threshold(blob_grid_t *g, float ratio, bool bright) {
+  around_t around;
+  measure_around(g, around);
+  int n = g->size;
   float per_pixel = (float)TILES / (float)n;
   for (int y = 0; y < n; y++) {
-    float v = (float)y * per_pixel;
-    int ty = (int)v;
-    v -= (float)ty;
     for (int x = 0; x < n; x++) {
-      float u = (float)x * per_pixel;
-      int tx = (int)u;
-      u -= (float)tx;
-      float top = around[ty][tx] * (1 - u) + around[ty][tx + 1] * u;
-      float bottom = around[ty + 1][tx] * (1 - u) + around[ty + 1][tx + 1] * u;
-      float level = ratio * (top * (1 - v) + bottom * v);
+      float level =
+          ratio * around_at(around, (float)x * per_pixel, (float)y * per_pixel);
       float pixel = (float)g->gray[y * n + x];
       g->mask[y * n + x] = bright ? pixel > level : pixel < level;
     }
   }
+}
+
+// Means over 2 `radius` + 1 pixels a side: along the rows, then the columns, by
+// way of the mask.
+static void smooth(blob_grid_t *g, int radius) {
+  int n = g->size;
+  for (int pass = 0; pass < 2; pass++) {
+    const uint8_t *from = pass ? g->mask : g->gray;
+    uint8_t *to = pass ? g->gray : g->mask;
+    int step = pass ? n : 1, line = pass ? 1 : n;
+    for (int i = 0; i < n; i++) {
+      int sum = 0, count = 0;
+      for (int k = -radius; k < n; k++) {
+        if (k + radius < n) {
+          sum += from[i * line + (k + radius) * step];
+          count++;
+        }
+        if (k - radius - 1 >= 0) {
+          sum -= from[i * line + (k - radius - 1) * step];
+          count--;
+        }
+        if (k >= 0)
+          to[i * line + k * step] = (uint8_t)(sum / count);
+      }
+    }
+  }
+}
+
+void blob_grid_fold(blob_grid_t *g, const uint8_t *frame, int radius) {
+  int pixels = g->size * g->size;
+  memcpy(g->gray, frame, (size_t)pixels);
+  smooth(g, radius);
+  for (int i = 0; i < pixels; i++) {
+    int around = g->gray[i], off = 400 * abs(frame[i] - around) / (around + 1);
+    g->gray[i] = (uint8_t)(255 - (off < 255 ? off : 255));
+  }
+  smooth(g, radius / 3);
 }
 
 void blob_grid_fill_holes(blob_grid_t *g) {
@@ -235,6 +284,45 @@ static bool solve(float a[8][9], int n) {
   return true;
 }
 
+// Adds the two equations that a point and its place give.
+static void add_point(float a[8][9], int n, float px, float py, float gu,
+                      float gv) {
+  const float rows[2][9] = {{px, py, 1, 0, 0, 0, -px * gu, -py * gu, gu},
+                            {0, 0, 0, px, py, 1, -px * gv, -py * gv, gv}};
+  for (int k = 0; k < 2; k++) {
+    const float *row = rows[k];
+    for (int r = 0; r < n; r++) {
+      if (row[r] == 0)
+        continue;
+      for (int c = 0; c < n; c++)
+        a[r][c] += row[r] * row[c];
+      a[r][n] += row[r] * row[8];
+    }
+  }
+}
+
+bool grid_map_fit(const grid_point_t *from, const grid_point_t *to, int count,
+                  grid_map_t *map) {
+  float reach = 0, a[8][9] = {{0}};
+  for (int i = 0; i < count; i++)
+    reach = fmaxf(reach, fmaxf(fabsf(to[i].x), fabsf(to[i].y)));
+  if (count < 5 || reach <= 0)
+    return false;
+  for (int i = 0; i < count; i++)
+    add_point(a, 8, from[i].x / SCALE, from[i].y / SCALE, to[i].x / reach,
+              to[i].y / reach);
+  if (!solve(a, 8))
+    return false;
+  for (int k = 0; k < 2; k++) {
+    map->m[3 * k] = a[3 * k][8] * reach / SCALE;
+    map->m[3 * k + 1] = a[3 * k + 1][8] * reach / SCALE;
+    map->m[3 * k + 2] = a[3 * k + 2][8] * reach;
+  }
+  map->m[6] = a[6][8] / SCALE;
+  map->m[7] = a[7][8] / SCALE;
+  return true;
+}
+
 // Fits the map to the blobs within `radius` steps of the seed that lie on the
 // grid it gives now. Returns how many do, or 0 if too few of them do.
 static int refit(const blob_grid_t *g, const blob_t *seed, float pitch,
@@ -253,20 +341,7 @@ static int refit(const blob_grid_t *g, const blob_t *seed, float pitch,
       continue;
     on++;
     float px = x / (pitch * SCALE), py = y / (pitch * SCALE);
-    gu /= SCALE;
-    gv /= SCALE;
-    const float rows[2][9] = {{px, py, 1, 0, 0, 0, -px * gu, -py * gu, gu},
-                              {0, 0, 0, px, py, 1, -px * gv, -py * gv, gv}};
-    for (int k = 0; k < 2; k++) {
-      const float *row = rows[k];
-      for (int r = 0; r < n; r++) {
-        if (row[r] == 0)
-          continue;
-        for (int c = 0; c < n; c++)
-          a[r][c] += row[r] * row[c];
-        a[r][n] += row[r] * row[8];
-      }
-    }
+    add_point(a, n, px, py, gu / SCALE, gv / SCALE);
   }
   if (on < 4 || on * 10 < near * 6 || !solve(a, n))
     return 0;

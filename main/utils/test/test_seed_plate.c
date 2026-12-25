@@ -98,6 +98,63 @@ static void test_unmarked(void) {
   stbi_image_free(gray);
 }
 
+/* The first reading is of the front, held upright; the second is of the back.
+ */
+static void test_blank(const char *name, bool back) {
+  printf("blank plate %s\n", name);
+  char path[128];
+  snprintf(path, sizeof(path), "fixtures/%s.txt", name);
+  FILE *file = fopen(path, "r");
+  unsigned numbers[12];
+  for (int r = 0; r < 12; r++)
+    if (!file || fscanf(file, "%u", &numbers[r]) != 1) {
+      printf("cannot read %s\n", path);
+      exit(1);
+    }
+  fclose(file);
+  int size;
+  uint8_t *gray = load(name, &size);
+  bool found = seed_plate_detect_blank(gray, size, &plate);
+  CHECK(found, "no plate found");
+  if (found) {
+    CHECK(seed_plate_readings(&plate) == 2, "%d readings",
+          seed_plate_readings(&plate));
+    seed_plate_read(&plate, back);
+    CHECK(plate.mirrored == back && !plate.reversed, "wrong side");
+    CHECK(matches(numbers, 12), "read wrong");
+    for (int r = 0; r < 12; r++)
+      CHECK(seed_plate_doubt(&plate, r) == 0, "doubts in row %d", r + 1);
+  }
+  stbi_image_free(gray);
+}
+
+/* Neither kind of plate is taken for the other, and nor are dice for one. */
+static void test_not_blank(void) {
+  puts("not blank");
+  static const char *const names[] = {"plate_24", "plate_12_boxed",
+                                      "plate_unmarked", "plate_13_lines",
+                                      "dice_overhead"};
+  int size;
+  uint8_t *gray;
+  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    gray = load(names[i], &size);
+    CHECK(!seed_plate_detect_blank(gray, size, &plate), "found in %s",
+          names[i]);
+    stbi_image_free(gray);
+  }
+  gray = load("blank_12", &size);
+  CHECK(!seed_plate_detect(gray, size, &plate), "squares on a blank plate");
+  /* Without its top row of guide dots */
+  memset(gray, 60, (size_t)size * (size_t)size / 4);
+  CHECK(!seed_plate_detect_blank(gray, size, &plate), "found a plate cut off");
+  memset(gray, 128, (size_t)size * (size_t)size);
+  CHECK(!seed_plate_detect_blank(gray, size, &plate), "found in plain gray");
+  stbi_image_free(gray);
+  uint8_t tiny[64] = {0};
+  CHECK(!seed_plate_detect_blank(tiny, 8, &plate), "found in 8 pixels");
+  CHECK(!seed_plate_detect_blank(NULL, 800, &plate), "accepted no frame");
+}
+
 static void test_no_plate(void) {
   puts("no plate");
   int size;
@@ -132,6 +189,12 @@ int main(void) {
   test_fixture("plate_12_header", false, true);
   test_unmarked();
   test_no_plate();
+  test_blank("blank_12", false);
+  test_blank("blank_12_back", true);
+  test_blank("blank_24_first", false);
+  test_blank("blank_24_second", false);
+  test_blank("blank_unmarked", false);
+  test_not_blank();
   if (failures) {
     printf("seed_plate: %d failures\n", failures);
     return 1;

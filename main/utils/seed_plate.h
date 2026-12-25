@@ -26,6 +26,9 @@ typedef struct {
   bool marked[SEED_PLATE_MAX_ROWS][SEED_PLATE_BITS + 1];
   bool uncertain[SEED_PLATE_MAX_ROWS][SEED_PLATE_BITS + 1];
   float to_frame[9];                  // From (column, row) to frame pixels
+  bool blank;                         // No squares, but guide dots
+  uint8_t guided_turns;               // Of a blank plate, as bits
+  bool mirrored;                      // Seen from the back, through its holes
   int first_turns;                    // To be most upright
   int turns, label_row, label_column; // Of the current reading
 } seed_plate_t;
@@ -34,6 +37,12 @@ typedef struct {
 // of them. The frame may be turned any way. Returns false if there is no plate
 // or memory.
 bool seed_plate_detect(const uint8_t *gray, int size, seed_plate_t *plate);
+
+// The same for a plate that has no squares, only dots: 13 along the top and 13
+// along the left side, which all plates have, and the marks of 12 words within.
+// All of the 25 must be in view.
+bool seed_plate_detect_blank(const uint8_t *gray, int size,
+                             seed_plate_t *plate);
 
 // Which end is up, whether the columns go from 2048 to 1 or back, and whether
 // the first row and column hold labels cannot be told from the squares. These
