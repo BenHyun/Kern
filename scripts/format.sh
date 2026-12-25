@@ -50,6 +50,7 @@ DIRS=(
     "$REPO_ROOT/components/sd_card"
     "$REPO_ROOT/components/video"
     "$REPO_ROOT/components/esp_lcd_hx8394"
+    "$REPO_ROOT/components/esp_lcd_jd9165"
     "$REPO_ROOT/components/esp_cam_ov02c10"
 )
 for board in $(python3 "$REPO_ROOT/tools/boards.py" list); do

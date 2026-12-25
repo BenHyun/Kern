@@ -6,7 +6,7 @@
 
 /*
  * OV02C10 MIPI-CSI camera sensor driver, for the camera Guition fits to the
- * JC4880P443C_I_W.
+ * JC4880P443C_I_W and the JC1060P470C_I_W_Y.
  *
  * Adapted from the esp_cam_sensor 2.1.0 copy in Guition's ESP-IDF demos
  * (github.com/guitionofficial/P4-series), which adds this sensor to Espressif's

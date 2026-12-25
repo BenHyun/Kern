@@ -9,6 +9,7 @@
 #include "../../../ui/theme_widgets.h"
 #include "../../../utils/session_cleanup.h"
 #include "../../store_mnemonic.h"
+#include "mnemonic_plate.h"
 #include "mnemonic_qr.h"
 #include "mnemonic_words.h"
 #include <lvgl.h>
@@ -25,6 +26,19 @@ static struct {
 
 UI_NAV_SIMPLE_OPS(mnemonic_words_ops, mnemonic_words_page);
 UI_NAV_SIMPLE_OPS(mnemonic_qr_ops, mnemonic_qr_page);
+UI_NAV_SIMPLE_OPS(mnemonic_plate_ops, mnemonic_plate_page);
+
+static void blank_plate_nav_create(lv_obj_t *parent, void (*return_cb)(void),
+                                   void *arg) {
+  (void)arg;
+  mnemonic_blank_plate_page_create(parent, return_cb);
+}
+static const ui_page_ops_t blank_plate_ops = {
+    .create = blank_plate_nav_create,
+    .show = mnemonic_plate_page_show,
+    .hide = mnemonic_plate_page_hide,
+    .destroy = mnemonic_plate_page_destroy,
+};
 
 static void store_mnemonic_nav_create(lv_obj_t *parent, void (*return_cb)(void),
                                       void *arg) {
@@ -53,6 +67,8 @@ static void warn_and_push(const ui_page_ops_t *ops) {
 
 static void menu_words_cb(void) { warn_and_push(&mnemonic_words_ops); }
 static void menu_qr_cb(void) { warn_and_push(&mnemonic_qr_ops); }
+static void menu_plate_cb(void) { warn_and_push(&mnemonic_plate_ops); }
+static void menu_blank_plate_cb(void) { warn_and_push(&blank_plate_ops); }
 
 static void menu_save_flash_cb(void) {
   ui_nav_push(&store_mnemonic_ops, (void *)(uintptr_t)STORAGE_FLASH);
@@ -81,6 +97,10 @@ void backup_menu_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
 
   ui_menu_add_entry_with_icon(s.menu, LV_SYMBOL_LIST, "Words", menu_words_cb);
   ui_menu_add_entry_with_icon(s.menu, ICON_QR_CODE, "QR Code", menu_qr_cb);
+  ui_menu_add_entry_with_icon(s.menu, LV_SYMBOL_EDIT, "Metal Plate",
+                              menu_plate_cb);
+  ui_menu_add_entry_with_icon(s.menu, LV_SYMBOL_EDIT, "Blank Plate",
+                              menu_blank_plate_cb);
   ui_menu_add_entry_with_icon(s.menu, LV_SYMBOL_DRIVE, "Save to Flash",
                               menu_save_flash_cb);
   ui_menu_add_entry_with_icon(s.menu, ICON_SD_CARD, "Save to SD",

@@ -4,6 +4,7 @@
 #include "../utils/camera_pipeline.h"
 #include "../utils/memory_utils.h"
 #include "../utils/secure_mem.h"
+#include "dot_qr.h"
 #include "frame_pool.h"
 #include "parser.h"
 #include "ur_decoder.h"
@@ -51,6 +52,8 @@
 #define CAMERA_INPUT_HEIGHT 800u
 #define CAMERA_INPUT_CROP_MAX 800u
 #define DECODE_TARGET 640u
+// Every which frame without a code is searched for a hand-dotted one
+#define DOTTED_FRAME_DIVISOR 3
 
 #define QR_DECODE_TASK_STACK_SIZE 32768
 #define QR_DECODE_TASK_PRIORITY 5
@@ -94,6 +97,7 @@ static portMUX_TYPE pool_lock = portMUX_INITIALIZER_UNLOCKED;
 static uint8_t *preview_pass_source = NULL;
 
 static k_quirc_t *qr_decoder = NULL;
+static dot_qr_t *dot_reader = NULL; // Optional: NULL if it did not fit
 static TaskHandle_t qr_decode_task_handle = NULL;
 // Given whenever a decode frame becomes ready.
 static SemaphoreHandle_t qr_frame_ready = NULL;
@@ -333,11 +337,24 @@ static const char *scan_failure_message(QRPartParser *parser) {
   }
 }
 
+// Reads a frame without a regular code once more, as a hand-dotted one. Returns
+// the number of codes there are to decode then.
+static int find_dotted_code(int frame) {
+  yuv420_extract_luma(decode_buffers[frame], active_geom.decode_size,
+                      active_geom.decode_size, dot_qr_frame(dot_reader));
+  uint8_t *redrawn = k_quirc_begin(qr_decoder, NULL, NULL);
+  if (!dot_qr_redraw(dot_reader, redrawn))
+    return 0;
+  k_quirc_end(qr_decoder, false);
+  return k_quirc_count(qr_decoder);
+}
+
 static void qr_decode_task(void *pvParameters) {
   (void)pvParameters;
   k_quirc_result_t qr_result;
   qr_progress_update_t progress_update = {0};
   uint8_t passes_since_yield = 0;
+  uint8_t frames_without_code = 0;
 #if CONFIG_KERN_SCAN_PROFILING
   uint32_t last_payload_hash = 0;
   int last_part_index = -1;
@@ -373,6 +390,13 @@ static void qr_decode_task(void *pvParameters) {
       PROFILE_END(identify);
 
       int num_codes = k_quirc_count(qr_decoder);
+      if (num_codes > 0) {
+        frames_without_code = 0;
+      } else if (dot_reader && !sequence_in_progress &&
+                 ++frames_without_code >= DOTTED_FRAME_DIVISOR) {
+        frames_without_code = 0;
+        num_codes = find_dotted_code(frame);
+      }
 #if CONFIG_KERN_SCAN_PROFILING
       bool frame_decoded = false;
 #endif
@@ -498,6 +522,10 @@ static bool qr_decoder_init(uint32_t width, uint32_t height) {
     goto error;
   }
 
+  dot_reader = dot_qr_new((int)width);
+  if (!dot_reader)
+    ESP_LOGW(TAG, "No memory to read dotted codes");
+
   qr_frame_ready = xSemaphoreCreateBinary();
   if (!qr_frame_ready) {
     ESP_LOGE(TAG, "Failed to create QR frame semaphore");
@@ -562,6 +590,8 @@ error:
     k_quirc_destroy(qr_decoder);
     qr_decoder = NULL;
   }
+  dot_qr_free(dot_reader);
+  dot_reader = NULL;
   return false;
 }
 
@@ -595,6 +625,8 @@ static void qr_decoder_cleanup(void) {
     k_quirc_destroy(qr_decoder);
     qr_decoder = NULL;
   }
+  dot_qr_free(dot_reader);
+  dot_reader = NULL;
 
   if (qr_parser) {
     qr_parser_destroy(qr_parser);
@@ -795,7 +827,7 @@ static void on_camera_frame(ppa_client_handle_t ppa, uint8_t *camera_buf,
         .out.pic_w = active_geom.preview_size,
         .out.pic_h = active_geom.preview_size,
         .out.srm_cm = PPA_SRM_COLOR_MODE_RGB565,
-        .rotation_angle = PPA_SRM_ROTATION_ANGLE_0,
+        .rotation_angle = CAMERA_UPRIGHT_ROTATION,
         .scale_x = (float)active_geom.preview_frag / 16.0f,
         .scale_y = (float)active_geom.preview_frag / 16.0f,
         .mode = PPA_TRANS_MODE_NON_BLOCKING,
