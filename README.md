@@ -18,7 +18,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 | 7-inch board: screen, touch, QR scanning | On the board |
 | Reading 50 dice from one photo | On the board |
 | Reading blank plates with the camera | On the board |
-| One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
+| One-by-one dice check, dotted QR codes, metal plates, blank plate backup, guide pages before the camera | Only in the simulator and automatic tests |
 
 Ready-built firmware of every version, with its commit, build time and description, is on the [`firmware`](https://github.com/BenHyun/Kern/tree/firmware) branch.
 
@@ -26,7 +26,7 @@ Ready-built firmware of every version, with its commit, build time and descripti
 
 ### Commit by commit
 
-Oldest first. Commits 1 to 12 are from 2026-12-24, 13 is from 2026-12-25.
+Oldest first. Commits 1 to 12 are from 2026-12-24, the later ones from 2026-12-25.
 
 1. **Read 50 dice from one photo to make a mnemonic** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
    Adds a camera button to the dice page. It reads only the top faces of dice that lie scattered or touch each other, and leaves out the dots on their sides. The numbers are shown on the photo, where each one can be corrected, removed or added; uncertain dice are orange. Rolls are used in the order they lie, never sorted by value, which would lose entropy.<br>
@@ -66,6 +66,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 is from 2026-12-25.
 13. **Reading blank plates with the camera** ([`1cb2aee`](https://github.com/BenHyun/Kern/commit/1cb2aee2cd35c5b04e8c05a6b55fca09a7eec1f9))<br>
    **Load Mnemonic > From Blank Plate** reads the layout from the previous commit. The 25 guide dots show where every square is, so punches that are slightly off are still read. Holes and dents both work, held any way up. 24 words are read off two plates, and the checksum tells which one comes first. Every row can be compared with the photo and corrected.<br>
    Main files: `main/utils/guide_dots.c`, `main/utils/seed_plate.c`, `main/pages/load_mnemonic/plate_scan.c`
+14. **Show what to prepare before the camera starts** ([`b3ea075`](https://github.com/BenHyun/Kern/commit/b3ea075e6b34b41b693ecdf8ada2b17d53baa2dc))<br>
+   The dice scan, **From Metal Plate** and **From Blank Plate** first show a picture of what they read and how to prepare it. A tap goes on to the camera. The two plate pages point to each other, because one is easily taken for the other.<br>
+   Main files: `main/pages/shared/photo_guide.c`, `tools/guide_photos`
 
 ---
 
