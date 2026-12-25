@@ -15,6 +15,11 @@
 #include <string.h>
 #include <unistd.h>
 
+/* Define it to keep pictures of the pages. */
+#ifndef SHOT
+#define SHOT(name)
+#endif
+
 static lv_point_t touch_point;
 static bool touching;
 
@@ -80,6 +85,17 @@ static void click(const char *text) {
   assert(target);
   lv_obj_send_event(lv_obj_get_parent(target), LV_EVENT_CLICKED, NULL);
   run_timers(50);
+}
+
+/* What to put in front of the camera is shown first. A tap on its picture, or
+   on nothing in particular, goes on to the camera. */
+static void pass_guide(const char *title) {
+  wait_for(title);
+  assert(label("Tap to continue"));
+  assert(find(lv_screen_active(), &lv_image_class, NULL));
+  tap(theme_screen_width() / 2, theme_screen_height() / 2);
+  assert(!label("Tap to continue"));
+  assert(label(title));
 }
 
 static lv_obj_t *keypad(void) {

@@ -9,6 +9,7 @@
 #include "../../utils/session_cleanup.h"
 #include "../../utils/worker_task.h"
 #include "../shared/photo_capture.h"
+#include "../shared/photo_guide.h"
 #include "video.h"
 #include <bsp/esp-bsp.h>
 #include <stdio.h>
@@ -646,7 +647,7 @@ void dice_scan_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
   }
   s.screen = theme_create_page_container(parent);
   s.timer = lv_timer_create(timer_cb, UI_TIMER_MS, NULL);
-  show_camera();
+  photo_guide_show(s.screen, PHOTO_GUIDE_DICE, show_camera, return_cb);
 }
 
 void dice_scan_page_show(void) { ui_show(s.screen); }

@@ -57,7 +57,7 @@ static void find_rolls(lv_obj_t *root, char **text) {
 
 static void scan(void) {
   press(KEY_SCAN);
-  wait_for("Scan Dice");
+  pass_guide("Scan Dice");
   run_timers(300);
   tap(theme_screen_width() / 2, theme_screen_height() / 2);
   wait_for("50 dice");
@@ -115,9 +115,14 @@ int main(int argc, char *argv[]) {
   run_timers(50);
   assert(!enabled(KEY_DONE));
 
-  /* Leaving the camera adds nothing. */
+  /* Leaving the guide or the camera adds nothing. */
   press(KEY_SCAN);
   wait_for("Scan Dice");
+  SHOT("guide_dice");
+  click(LV_SYMBOL_LEFT);
+  wait_for("12 Words - 0/50 rolls");
+  press(KEY_SCAN);
+  pass_guide("Scan Dice");
   click(LV_SYMBOL_LEFT);
   wait_for("12 Words - 0/50 rolls");
 
@@ -246,7 +251,8 @@ int main(int argc, char *argv[]) {
   /* Tearing down mid-scan, as a session lock does, is safe at any point. */
   for (uint32_t ms = 0; ms < 200; ms += 10) {
     press(KEY_SCAN);
-    wait_for("Scan Dice");
+    if (ms)
+      pass_guide("Scan Dice");
     run_timers(60);
     touch_point = (lv_point_t){width / 2, height / 2};
     touching = true;

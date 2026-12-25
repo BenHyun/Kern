@@ -334,6 +334,8 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/bip_flow/bip_flow.c
     ${APP_PAGES_DIR}/shared/address_checker.c
     ${APP_PAGES_DIR}/shared/photo_capture.c
+    ${APP_PAGES_DIR}/shared/photo_guide.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/embedded_files.c
     ${APP_PAGES_DIR}/shared/descriptor_loader.c
     ${APP_PAGES_DIR}/shared/kef_decrypt_page.c
     ${APP_PAGES_DIR}/shared/kef_encrypt_page.c
@@ -365,6 +367,12 @@ set(APP_PAGE_SOURCES
     # Load page
     ${APP_PAGES_DIR}/load/load.c
 )
+
+set(APP_ASSETS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../main/ui/assets)
+file(GLOB EMBEDDED_ASSETS ${APP_ASSETS_DIR}/*.z)
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/platform/embedded_files.c PROPERTIES
+    COMPILE_DEFINITIONS "ASSETS_DIR=\"${APP_ASSETS_DIR}\""
+    OBJECT_DEPENDS "${EMBEDDED_ASSETS}")
 
 # --- QR + k_quirc + cUR ---
 set(QR_SOURCES

@@ -12,6 +12,9 @@ kern_board_detect_from_kconfig()
 idf_component_register(
     SRCS ${SOURCES}
     INCLUDE_DIRS .
+    # Pictures of tools/guide_photos, for pages/shared/photo_guide.c
+    EMBED_FILES ui/assets/guide_dice.z ui/assets/guide_metal_plate.z
+                ui/assets/guide_blank_plate.z
     PRIV_REQUIRES lvgl ${KERN_BOARD_TOUCH} k_quirc esp_timer ${KERN_BOARD_REQUIRES}
                   libwally-core cUR sd_card bbqr deflate_codec video spiffs
                   nvs_flash efuse esp_hw_support esp_app_format mbedtls bip138 bip377

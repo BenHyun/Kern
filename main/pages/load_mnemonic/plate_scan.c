@@ -11,6 +11,7 @@
 #include "../../utils/worker_task.h"
 #include "../shared/mnemonic_editor.h"
 #include "../shared/photo_capture.h"
+#include "../shared/photo_guide.h"
 #include <bsp/esp-bsp.h>
 #include <esp_heap_caps.h>
 #include <kern_wally.h>
@@ -793,7 +794,9 @@ static void create_page(lv_obj_t *parent, bool blank, void (*reorder_cb)(void),
   s.action_label = label;
   s.screen = theme_create_page_container(parent);
   s.timer = lv_timer_create(timer_cb, UI_TIMER_MS, NULL);
-  show_camera();
+  photo_guide_show(s.screen,
+                   blank ? PHOTO_GUIDE_BLANK_PLATE : PHOTO_GUIDE_METAL_PLATE,
+                   show_camera, s.return_callback);
 }
 
 void plate_scan_page_create(lv_obj_t *parent, bool blank,

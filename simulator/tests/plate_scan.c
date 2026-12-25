@@ -21,10 +21,6 @@
   "legal winner thank year wave sausage worth useful legal winner thank "      \
   "yellow"
 
-#ifndef SHOT
-#define SHOT(name)
-#endif
-
 static unsigned returns;
 static char selected[256];
 
@@ -42,10 +38,14 @@ static void show_plate(const char *fixtures, const char *name) {
   sim_video_set_qr_image(path);
 }
 
-static void capture_titled(const char *title) {
-  wait_for(title);
+static void take_photo(void) {
   run_timers(300);
   tap(theme_screen_width() / 2, theme_screen_height() / 2);
+}
+
+static void capture_titled(const char *title) {
+  pass_guide(title);
+  take_photo();
 }
 
 static void capture(void) { capture_titled("Metal Plate"); }
@@ -219,6 +219,8 @@ int main(int argc, char *argv[]) {
   for (int back = 0; back < 2; back++) {
     show_plate(fixtures, back ? "blank_12_back" : "blank_12");
     plate_scan_page_create(lv_screen_active(), true, returned, returned);
+    wait_for("Blank Plate");
+    SHOT("guide_blank");
     capture_titled("Blank Plate");
     wait_for("12 words");
     SHOT("blank_review");
@@ -247,7 +249,8 @@ int main(int argc, char *argv[]) {
     wait_for("12 words");
     show_plate(fixtures, names[!swapped]);
     click("Plate 2");
-    capture_titled("Plate 2");
+    wait_for("Plate 2");
+    take_photo();
     wait_for("24 words");
     SHOT("blank_pair");
     assert(!!label("Plates swapped") == swapped);
@@ -276,6 +279,11 @@ int main(int argc, char *argv[]) {
   assert(label("From Blank Plate"));
   SHOT("load_menu");
   click("From Metal Plate");
+  wait_for("Metal Plate");
+  SHOT("guide_metal");
+  /* Going back leads to the menu again. */
+  click(LV_SYMBOL_LEFT);
+  click("From Metal Plate");
   capture();
   wait_for("12 words");
   click(LV_SYMBOL_OK);
@@ -286,7 +294,8 @@ int main(int argc, char *argv[]) {
   /* Tearing down mid-scan, as a session lock does, is safe at any point. */
   for (uint32_t ms = 0; ms < 200; ms += 20) {
     plate_scan_page_create(lv_screen_active(), false, returned, returned);
-    wait_for("Metal Plate");
+    if (ms)
+      pass_guide("Metal Plate");
     run_timers(60);
     touch_point = (lv_point_t){width / 2, height / 2};
     touching = true;
