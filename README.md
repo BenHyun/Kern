@@ -1,0 +1,230 @@
+# Firmware builds
+
+Firmware built from this fork of Kern, newest first. The source is on [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7), and [the main page](https://github.com/BenHyun/Kern#what-this-fork-adds) explains every commit.
+
+**Newest: [kern-guition_7_v3-1cb2aee.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-25_0959_1cb2aee/kern-guition_7_v3-1cb2aee.zip)**, built 2026-12-25 09:59 KST from [`1cb2aee`](https://github.com/BenHyun/Kern/commit/1cb2aee2cd35c5b04e8c05a6b55fca09a7eec1f9)
+
+> This is unsigned test firmware. Do not use it for wallets that hold real funds.
+
+## Which file to take
+
+| File name contains | Board |
+|---|---|
+| `guition_7_v3` | Guition JC1060P470C_I_W_Y, 7 inch (the test board) |
+| `guition_43_v3` | Guition JC4880P443C_I_W, 4.3 inch |
+| `wave_*`, `p4_pico` | Waveshare boards |
+| `crowpanel` | Elecrow CrowPanel |
+
+`_v3` is for ESP32-P4 chip revision v3.x. A name without `_v3` is for older chips. The two do not run on each other's chip.
+
+## How to install
+
+1. Download the ZIP of your board. Do not unpack it.
+2. Connect the board by USB and open the [Kern web flasher](https://odudex.github.io/Kern/flash/) in Chrome or Edge.
+3. Choose **Custom ZIP Bundle**, pick the ZIP and flash it.
+
+The part after the board name is the commit, so files of different builds cannot be mixed up. `SHA256SUMS` lists the checksum of every ZIP. The ZIPs hold what is needed for flashing. The debug files (`.elf`, `.map`) were left out to keep this branch small.
+
+## Builds
+
+### Reading blank plates with the camera
+
+- **Commit**: [`1cb2aee`](https://github.com/BenHyun/Kern/commit/1cb2aee2cd35c5b04e8c05a6b55fca09a7eec1f9) on `Guition_7`
+- **What it contains**: adds **Load Mnemonic > From Blank Plate**, which reads a plate without squares by its 25 guide dots. 24 words are read off two plates. Has everything from the builds below.
+- **Checked**: works on the 7-inch board
+- **Build log**: [run 51697532636](https://github.com/BenHyun/Kern/actions/runs/51697532636), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-25 09:59 | 2.8 MB | [kern-guition_7_v3-1cb2aee.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-25_0959_1cb2aee/kern-guition_7_v3-1cb2aee.zip) |
+
+### Waveshare boards, same features as `f49ea51`
+
+- **Commit**: [`d78bbb0`](https://github.com/BenHyun/Kern/commit/d78bbb0585d93aff01d329dc5dbfa7980e61c0e6) on `check-guition-43 (deleted)`
+- **What it contains**: dice scan with one-by-one check, dotted QR codes, metal plates and the blank plate backup page, for the Waveshare boards.
+- **Checked**: builds, and the simulator at each board's screen size. Not on a real board
+- **Build log**: [run 51592571861](https://github.com/BenHyun/Kern/actions/runs/51592571861), ESP-IDF v6.1.1
+- **Note**: The app is the same as in `f49ea51`. The commit only changed which boards are built, on a temporary branch that has since been deleted.
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `p4_pico` | 2026-12-24 22:19 | 2.7 MB | [kern-p4_pico-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-p4_pico-d78bbb0.zip) |
+| `p4_pico_v3` | 2026-12-24 22:20 | 2.7 MB | [kern-p4_pico_v3-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-p4_pico_v3-d78bbb0.zip) |
+| `wave_35` | 2026-12-24 22:19 | 2.7 MB | [kern-wave_35-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_35-d78bbb0.zip) |
+| `wave_35_v3` | 2026-12-24 22:20 | 2.7 MB | [kern-wave_35_v3-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_35_v3-d78bbb0.zip) |
+| `wave_43` | 2026-12-24 22:20 | 2.7 MB | [kern-wave_43-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_43-d78bbb0.zip) |
+| `wave_43_v3` | 2026-12-24 22:19 | 2.7 MB | [kern-wave_43_v3-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_43_v3-d78bbb0.zip) |
+| `wave_4b` | 2026-12-24 22:19 | 2.7 MB | [kern-wave_4b-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_4b-d78bbb0.zip) |
+| `wave_4b_v3` | 2026-12-24 22:20 | 2.7 MB | [kern-wave_4b_v3-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_4b_v3-d78bbb0.zip) |
+| `wave_5` | 2026-12-24 22:19 | 2.7 MB | [kern-wave_5-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_5-d78bbb0.zip) |
+| `wave_5_v3` | 2026-12-24 22:20 | 2.7 MB | [kern-wave_5_v3-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_5_v3-d78bbb0.zip) |
+| `wave_7b` | 2026-12-24 22:20 | 2.7 MB | [kern-wave_7b-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_7b-d78bbb0.zip) |
+| `wave_7b_v3` | 2026-12-24 22:19 | 2.7 MB | [kern-wave_7b_v3-d78bbb0.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2220_d78bbb0/kern-wave_7b_v3-d78bbb0.zip) |
+
+### 4.3-inch Guition, same features as `f49ea51`
+
+- **Commit**: [`ce4d9d5`](https://github.com/BenHyun/Kern/commit/ce4d9d5c7ed0b0e6028e21d6e13959e2b096d387) on `check-guition-43 (deleted)`
+- **What it contains**: dice scan with one-by-one check, dotted QR codes, metal plates and the blank plate backup page, for the 4.3-inch board.
+- **Checked**: builds, and the simulator at 480x800. Not on a real board
+- **Build log**: [run 51592318526](https://github.com/BenHyun/Kern/actions/runs/51592318526), ESP-IDF v6.1.1
+- **Note**: The app is the same as in `f49ea51`. The commit only changed which boards are built, on a temporary branch that has since been deleted.
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_43_v3` | 2026-12-24 22:18 | 2.8 MB | [kern-guition_43_v3-ce4d9d5.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2218_ce4d9d5/kern-guition_43_v3-ce4d9d5.zip) |
+
+### Backup page for blank plates
+
+- **Commit**: [`f49ea51`](https://github.com/BenHyun/Kern/commit/f49ea51e9e5c119f49065601a430e7884cda1bef) on `Guition_7`
+- **What it contains**: adds **Back Up > Blank Plate**, which shows the dots to punch on a plate without squares.
+- **Checked**: only in the simulator and automatic tests
+- **Build log**: [run 51585334799](https://github.com/BenHyun/Kern/actions/runs/51585334799), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-24 21:35 | 2.8 MB | [kern-guition_7_v3-f49ea51.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2135_f49ea51/kern-guition_7_v3-f49ea51.zip) |
+
+### Metal plates with the columns reversed
+
+- **Commit**: [`7c156d4`](https://github.com/BenHyun/Kern/commit/7c156d4a25c4edc1186198176bc9aaf160a74eef) on `Guition_7`
+- **What it contains**: also supports metal plates whose columns run from 1 to 2048.
+- **Checked**: only in the simulator and automatic tests
+- **Build log**: [run 51581863631](https://github.com/BenHyun/Kern/actions/runs/51581863631), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-24 21:13 | 2.8 MB | [kern-guition_7_v3-7c156d4.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2113_7c156d4/kern-guition_7_v3-7c156d4.zip) |
+
+### Metal seed plates
+
+- **Commit**: [`4d3f682`](https://github.com/BenHyun/Kern/commit/4d3f682c15198700f8de4f4b765b60fec95b105d) on `Guition_7`
+- **What it contains**: adds **Back Up > Metal Plate** and **Load Mnemonic > From Metal Plate**.
+- **Checked**: only in the simulator and automatic tests
+- **Build log**: [run 51580678418](https://github.com/BenHyun/Kern/actions/runs/51580678418), ESP-IDF v6.1.1
+- **Note**: Plates whose columns run from 1 to 2048 are read and shown wrong. Use a newer build for those.
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-24 21:06 | 2.8 MB | [kern-guition_7_v3-4d3f682.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_2106_4d3f682/kern-guition_7_v3-4d3f682.zip) |
+
+### QR codes marked by hand as dots
+
+- **Commit**: [`6ec1a48`](https://github.com/BenHyun/Kern/commit/6ec1a48b1d4dd1e50e8444976643dc30b9aadeb3) on `Guition_7`
+- **What it contains**: the QR scanner also reads a SeedQR marked as one dot per module.
+- **Checked**: only in the simulator and automatic tests
+- **Build log**: [run 51555538026](https://github.com/BenHyun/Kern/actions/runs/51555538026), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-24 18:33 | 2.7 MB | [kern-guition_7_v3-6ec1a48.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1833_6ec1a48/kern-guition_7_v3-6ec1a48.zip) |
+
+### Camera rotation off by default
+
+- **Commit**: [`638f14e`](https://github.com/BenHyun/Kern/commit/638f14ef13e6bf26113f3403dfb987c06d9c75d1) on `Guition_7`
+- **What it contains**: shows the camera picture without the 180 degree turn.
+- **Checked**: only in the simulator and automatic tests
+- **Build log**: [run 51541396844](https://github.com/BenHyun/Kern/actions/runs/51541396844), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-24 17:08 | 2.7 MB | [kern-guition_7_v3-638f14e.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1708_638f14e/kern-guition_7_v3-638f14e.zip) |
+
+### Checking the dice one by one
+
+- **Commit**: [`7671d67`](https://github.com/BenHyun/Kern/commit/7671d6702d51ba8139ef77b18e28912568c45de6) on `Guition_7`
+- **What it contains**: shows each die enlarged beside the number that was read, to confirm or correct it.
+- **Checked**: only in the simulator and automatic tests
+- **Build log**: [run 51531198876](https://github.com/BenHyun/Kern/actions/runs/51531198876), ESP-IDF v6.1.1
+- **Note**: The camera picture is turned by 180 degrees, which was the wrong way round on the test board.
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-24 16:02 | 2.7 MB | [kern-guition_7_v3-7671d67.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1602_7671d67/kern-guition_7_v3-7671d67.zip) |
+
+### Dice scan on the 7-inch board
+
+- **Commit**: [`da18635`](https://github.com/BenHyun/Kern/commit/da1863500871432b69142989c0c5be35305e9edf) on `Guition_7`
+- **What it contains**: adds the dice scan to the 7-inch board and turns the camera picture by 180 degrees.
+- **Checked**: the dice scan works on the 7-inch board
+- **Build log**: [run 51527873586](https://github.com/BenHyun/Kern/actions/runs/51527873586), ESP-IDF v6.1.1
+- **Note**: The camera picture was the wrong way round on the test board.
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-24 15:39 | 2.7 MB | [kern-guition_7_v3-da18635.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1539_da18635/kern-guition_7_v3-da18635.zip) |
+
+### First firmware for the 7-inch board
+
+- **Commit**: [`cefe775`](https://github.com/BenHyun/Kern/commit/cefe7754ac63daff0366c2ee58be5f3dc5dd8fd5) on `Guition_7`
+- **What it contains**: plain Kern with support for the JC1060P470C_I_W_Y. No dice scan yet.
+- **Checked**: screen, touch and QR scanning work on the 7-inch board
+- **Build log**: [run 51522904046](https://github.com/BenHyun/Kern/actions/runs/51522904046), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-24 15:07 | 2.7 MB | [kern-guition_7_v3-cefe775.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1507_cefe775/kern-guition_7_v3-cefe775.zip) |
+
+### First version of the 7-inch branch, other boards
+
+- **Commit**: [`cb7fbba`](https://github.com/BenHyun/Kern/commit/cb7fbba788a5be14104e52523aa220a30f9c1404) on `Guition_7`
+- **What it contains**: plain Kern from the first version of the 7-inch branch.
+- **Checked**: builds only
+- **Build log**: [run 51521657458](https://github.com/BenHyun/Kern/actions/runs/51521657458), ESP-IDF v6.1.1
+- **Note**: The run was stopped early, so only these boards were finished and there is no 7-inch firmware here.
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `crowpanel` | 2026-12-24 14:59 | 2.7 MB | [kern-crowpanel-cb7fbba.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1459_cb7fbba/kern-crowpanel-cb7fbba.zip) |
+| `wave_4b` | 2026-12-24 14:58 | 2.6 MB | [kern-wave_4b-cb7fbba.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1459_cb7fbba/kern-wave_4b-cb7fbba.zip) |
+| `wave_7b` | 2026-12-24 14:57 | 2.6 MB | [kern-wave_7b-cb7fbba.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1459_cb7fbba/kern-wave_7b-cb7fbba.zip) |
+
+### First dice scan, all boards
+
+- **Commit**: [`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f) on `Dice_Claude (deleted)`
+- **What it contains**: reads 50 loose dice from one photo to make a mnemonic.
+- **Checked**: only in the simulator and automatic tests
+- **Build log**: [run 51512762807](https://github.com/BenHyun/Kern/actions/runs/51512762807), ESP-IDF v6.1.1
+- **Note**: No support for the 7-inch Guition board.
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `crowpanel` | 2026-12-24 14:02 | 2.7 MB | [kern-crowpanel-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-crowpanel-a47f837.zip) |
+| `crowpanel_v3` | 2026-12-24 13:59 | 2.7 MB | [kern-crowpanel_v3-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-crowpanel_v3-a47f837.zip) |
+| `guition_43` | 2026-12-24 14:03 | 2.8 MB | [kern-guition_43-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-guition_43-a47f837.zip) |
+| `guition_43_v3` | 2026-12-24 14:04 | 2.8 MB | [kern-guition_43_v3-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-guition_43_v3-a47f837.zip) |
+| `p4_pico` | 2026-12-24 14:02 | 2.7 MB | [kern-p4_pico-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-p4_pico-a47f837.zip) |
+| `p4_pico_v3` | 2026-12-24 13:58 | 2.6 MB | [kern-p4_pico_v3-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-p4_pico_v3-a47f837.zip) |
+| `wave_35` | 2026-12-24 14:04 | 2.7 MB | [kern-wave_35-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_35-a47f837.zip) |
+| `wave_35_v3` | 2026-12-24 13:58 | 2.6 MB | [kern-wave_35_v3-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_35_v3-a47f837.zip) |
+| `wave_43` | 2026-12-24 13:58 | 2.7 MB | [kern-wave_43-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_43-a47f837.zip) |
+| `wave_43_v3` | 2026-12-24 13:59 | 2.7 MB | [kern-wave_43_v3-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_43_v3-a47f837.zip) |
+| `wave_4b` | 2026-12-24 13:58 | 2.6 MB | [kern-wave_4b-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_4b-a47f837.zip) |
+| `wave_4b_v3` | 2026-12-24 14:04 | 2.6 MB | [kern-wave_4b_v3-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_4b_v3-a47f837.zip) |
+| `wave_5` | 2026-12-24 13:57 | 2.7 MB | [kern-wave_5-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_5-a47f837.zip) |
+| `wave_5_v3` | 2026-12-24 14:03 | 2.7 MB | [kern-wave_5_v3-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_5_v3-a47f837.zip) |
+| `wave_7b` | 2026-12-24 13:58 | 2.7 MB | [kern-wave_7b-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_7b-a47f837.zip) |
+| `wave_7b_v3` | 2026-12-24 14:03 | 2.7 MB | [kern-wave_7b_v3-a47f837.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1404_a47f837/kern-wave_7b_v3-a47f837.zip) |
+
+### Earlier dice scanner, automatic
+
+- **Commit**: [`46dde53`](https://github.com/BenHyun/Kern/commit/46dde5324f609fc28893d563eb3e811f97968131) on `feature/dice-camera-auto (deleted)`
+- **What it contains**: an earlier dice scanner, replaced by the one in `a47f837`.
+- **Checked**: builds only
+- **Build log**: [run 51507562804](https://github.com/BenHyun/Kern/actions/runs/51507562804), ESP-IDF v6.1.1
+- **Note**: Needs a dark background and gaps between the dice.
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_43_v3` | 2026-12-24 13:21 | 2.7 MB | [kern-guition_43_v3-46dde53.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1321_46dde53/kern-guition_43_v3-46dde53.zip) |
+
+### Earlier dice scanner, first version
+
+- **Commit**: [`567ddce`](https://github.com/BenHyun/Kern/commit/567ddce0d3253caad03e671f7714be03388e09d8) on `feature/dice-camera-scan (deleted)`
+- **What it contains**: the first attempt at reading dice with the camera, replaced by the one in `a47f837`.
+- **Checked**: builds only
+- **Build log**: [run 51501946079](https://github.com/BenHyun/Kern/actions/runs/51501946079), ESP-IDF v6.1.1
+- **Note**: The run was stopped early, so only this board was finished.
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_43_v3` | 2026-12-24 12:58 | 2.7 MB | [kern-guition_43_v3-567ddce.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-24_1258_567ddce/kern-guition_43_v3-567ddce.zip) |

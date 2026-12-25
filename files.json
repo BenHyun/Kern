@@ -1,0 +1,419 @@
+{
+ "51697532636": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-25_0959_1cb2aee/kern-guition_7_v3-1cb2aee.zip",
+   "built": "2026-12-25T00:59:07+00:00",
+   "size": 2793167,
+   "sha256": "12739b454f536651a62447b6fd54e3013d61ea27b750f340f322e9aea6e4f0f6",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51592571861": [
+  {
+   "board": "p4_pico",
+   "path": "2026-12-24_2220_d78bbb0/kern-p4_pico-d78bbb0.zip",
+   "built": "2026-12-24T13:19:24+00:00",
+   "size": 2693951,
+   "sha256": "a69284cb6839281cfa7f2e3d45930f47c823251eb941eaf3034df6f068281759",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "p4_pico_v3",
+   "path": "2026-12-24_2220_d78bbb0/kern-p4_pico_v3-d78bbb0.zip",
+   "built": "2026-12-24T13:20:06+00:00",
+   "size": 2689508,
+   "sha256": "2c6d4b7f6815bed6235eb9a353e34c368caf8274cb5887797d9675fb947e6a3f",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_35",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_35-d78bbb0.zip",
+   "built": "2026-12-24T13:19:06+00:00",
+   "size": 2694457,
+   "sha256": "023457023b5acf3d6ffbe107aaac0a754f70463b4f386d7ac50c0a1f10cefccc",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_35_v3",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_35_v3-d78bbb0.zip",
+   "built": "2026-12-24T13:20:19+00:00",
+   "size": 2690784,
+   "sha256": "2d3d0874dfd7dcbb68c4e7b65847be5e17964f4514115cb3534efbe918f628c3",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_43",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_43-d78bbb0.zip",
+   "built": "2026-12-24T13:20:09+00:00",
+   "size": 2726800,
+   "sha256": "dd6ef51498ea813a11c03a37aac332fe2da206563ca5f9f184c953792ffe26fd",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_43_v3",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_43_v3-d78bbb0.zip",
+   "built": "2026-12-24T13:19:12+00:00",
+   "size": 2721873,
+   "sha256": "08c6ccbce7bc1521a537c44fc0eda22f005a45f387870a302f38fe79abeed111",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_4b",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_4b-d78bbb0.zip",
+   "built": "2026-12-24T13:19:49+00:00",
+   "size": 2691274,
+   "sha256": "4d848510c482d616b8a3f42b310babe54327aa25d1e975d6335c277dc05f5dcd",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_4b_v3",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_4b_v3-d78bbb0.zip",
+   "built": "2026-12-24T13:20:22+00:00",
+   "size": 2687275,
+   "sha256": "7a0171f0babb4e172c316ec746dcff2f43b0ece42ce4e182a26ffdf1947857c7",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_5",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_5-d78bbb0.zip",
+   "built": "2026-12-24T13:19:57+00:00",
+   "size": 2717249,
+   "sha256": "5a1b38560fdcf3c7674194d7756178fa4dbeb13af8039ca2e1ace2a2f7ee5a43",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_5_v3",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_5_v3-d78bbb0.zip",
+   "built": "2026-12-24T13:20:28+00:00",
+   "size": 2713675,
+   "sha256": "674b3a0999ec542cc8df787b9d0808155df7df725676bcd734fdba09263d4bd0",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_7b",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_7b-d78bbb0.zip",
+   "built": "2026-12-24T13:20:19+00:00",
+   "size": 2703896,
+   "sha256": "35b0772380bda2e12655998a7c878d1201a32f3cfcaac6003e8dfcaa47de0490",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_7b_v3",
+   "path": "2026-12-24_2220_d78bbb0/kern-wave_7b_v3-d78bbb0.zip",
+   "built": "2026-12-24T13:19:04+00:00",
+   "size": 2700408,
+   "sha256": "11b0b85f1fcab68c149c154e7c49ba0ed49892466124aca645c22fbc79dbbbe1",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51592318526": [
+  {
+   "board": "guition_43_v3",
+   "path": "2026-12-24_2218_ce4d9d5/kern-guition_43_v3-ce4d9d5.zip",
+   "built": "2026-12-24T13:18:54+00:00",
+   "size": 2799248,
+   "sha256": "201115ae6cf3da5c7a213ad4009f709ab78f2c575f68a15f393ddd1c57896be6",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51585334799": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-24_2135_f49ea51/kern-guition_7_v3-f49ea51.zip",
+   "built": "2026-12-24T12:35:48+00:00",
+   "size": 2777660,
+   "sha256": "bc7f27187910302c4eaa5e648b051c123f94a91b267a83291b4bef53fd193b27",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51581863631": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-24_2113_7c156d4/kern-guition_7_v3-7c156d4.zip",
+   "built": "2026-12-24T12:13:47+00:00",
+   "size": 2775669,
+   "sha256": "f8c594e79c3848a6b648a0333f0ac3e0934cc9e28333185b19e5bd5ab4379b95",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51580678418": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-24_2106_4d3f682/kern-guition_7_v3-4d3f682.zip",
+   "built": "2026-12-24T12:06:11+00:00",
+   "size": 2772968,
+   "sha256": "ffe06e345106aae990a0fc2246491caff58d779ee44c7fe7a2fab9c97ffa1a1f",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51555538026": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-24_1833_6ec1a48/kern-guition_7_v3-6ec1a48.zip",
+   "built": "2026-12-24T09:33:00+00:00",
+   "size": 2748202,
+   "sha256": "46f7c00490bec7777753d5670be656eecccf580861edf8ef0410b855902340c6",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51541396844": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-24_1708_638f14e/kern-guition_7_v3-638f14e.zip",
+   "built": "2026-12-24T08:08:02+00:00",
+   "size": 2737522,
+   "sha256": "71e335a3f8cda54e4e2f00599b0b5fac1454c70711339eb23a7f19bdb98c373b",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51531198876": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-24_1602_7671d67/kern-guition_7_v3-7671d67.zip",
+   "built": "2026-12-24T07:02:37+00:00",
+   "size": 2737603,
+   "sha256": "da69e46a00419937242caba04d671253f16469fe131ab32ef47e6e433058d190",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51527873586": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-24_1539_da18635/kern-guition_7_v3-da18635.zip",
+   "built": "2026-12-24T06:39:39+00:00",
+   "size": 2733851,
+   "sha256": "bf6de5f98691447fc13d39c1539265bf127a2ab993a6d057593a1fd1e1766f82",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51522904046": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-24_1507_cefe775/kern-guition_7_v3-cefe775.zip",
+   "built": "2026-12-24T06:07:26+00:00",
+   "size": 2696004,
+   "sha256": "b95799bbc9df4a56e185a3b79dce1741959eb32b7468af049d98761356062ac4",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51521657458": [
+  {
+   "board": "crowpanel",
+   "path": "2026-12-24_1459_cb7fbba/kern-crowpanel-cb7fbba.zip",
+   "built": "2026-12-24T05:59:33+00:00",
+   "size": 2708821,
+   "sha256": "0e30fdca1d0741332ae58f0793c21c4a39d553a933f03232e3c0dc331e76a417",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_4b",
+   "path": "2026-12-24_1459_cb7fbba/kern-wave_4b-cb7fbba.zip",
+   "built": "2026-12-24T05:58:12+00:00",
+   "size": 2608697,
+   "sha256": "9727090ce2db7b412bd311529870cc7414ddb33f646ac0be6c0a823ca7a60c99",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_7b",
+   "path": "2026-12-24_1459_cb7fbba/kern-wave_7b-cb7fbba.zip",
+   "built": "2026-12-24T05:57:53+00:00",
+   "size": 2621323,
+   "sha256": "bec5a3ee4c08cb62ca7706eade0cbb32e0cb91d36e5679ad81655058c8c45cda",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51512762807": [
+  {
+   "board": "crowpanel",
+   "path": "2026-12-24_1404_a47f837/kern-crowpanel-a47f837.zip",
+   "built": "2026-12-24T05:02:44+00:00",
+   "size": 2746027,
+   "sha256": "a5aed012358334e15f965c337e4cee1ea63ae1bd5386a3b1da4866bb62114b48",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "crowpanel_v3",
+   "path": "2026-12-24_1404_a47f837/kern-crowpanel_v3-a47f837.zip",
+   "built": "2026-12-24T04:59:42+00:00",
+   "size": 2743597,
+   "sha256": "4337e0b12e7a3df697161ab1ae5281380b08902b7b283a14ea5c8089084d2622",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "guition_43",
+   "path": "2026-12-24_1404_a47f837/kern-guition_43-a47f837.zip",
+   "built": "2026-12-24T05:03:34+00:00",
+   "size": 2757420,
+   "sha256": "a0dfaf9c3ba56a7e2ebf87e2c7eab6108c39342fd857428e91c4bff3f8431196",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "guition_43_v3",
+   "path": "2026-12-24_1404_a47f837/kern-guition_43_v3-a47f837.zip",
+   "built": "2026-12-24T05:04:55+00:00",
+   "size": 2755705,
+   "sha256": "f06756679777ca50ebdb1e078c41f58801e5b3c02708577315f21df30c2bc6bf",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "p4_pico",
+   "path": "2026-12-24_1404_a47f837/kern-p4_pico-a47f837.zip",
+   "built": "2026-12-24T05:02:28+00:00",
+   "size": 2650379,
+   "sha256": "c766d3d517eb877977f938b5d37935490f7b2cf6ba9f4762d1d0885140661c0d",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "p4_pico_v3",
+   "path": "2026-12-24_1404_a47f837/kern-p4_pico_v3-a47f837.zip",
+   "built": "2026-12-24T04:58:56+00:00",
+   "size": 2646749,
+   "sha256": "730bc9d2497ba9ec43c7cd9ef03f12e72a2a1d78d743b31484dd5b5f4cdeedd7",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_35",
+   "path": "2026-12-24_1404_a47f837/kern-wave_35-a47f837.zip",
+   "built": "2026-12-24T05:04:46+00:00",
+   "size": 2651461,
+   "sha256": "4432202f146923be6178ecab58872f7f06c9d2a92536080d5a812510c196e097",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_35_v3",
+   "path": "2026-12-24_1404_a47f837/kern-wave_35_v3-a47f837.zip",
+   "built": "2026-12-24T04:58:48+00:00",
+   "size": 2647478,
+   "sha256": "6c8d30fe34b318623cec4279f67f471dffdb70487a00440f721bd894215d64ca",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_43",
+   "path": "2026-12-24_1404_a47f837/kern-wave_43-a47f837.zip",
+   "built": "2026-12-24T04:58:44+00:00",
+   "size": 2682526,
+   "sha256": "fc8d787bedf1049d628944622ebcd7a9bbba2ebacb035763e8501f0035fc95f1",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_43_v3",
+   "path": "2026-12-24_1404_a47f837/kern-wave_43_v3-a47f837.zip",
+   "built": "2026-12-24T04:59:02+00:00",
+   "size": 2679034,
+   "sha256": "30ea9c350d0f075615f895f8a6b2a08c314e99c5a4f8a5d304f01a90fb89a499",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_4b",
+   "path": "2026-12-24_1404_a47f837/kern-wave_4b-a47f837.zip",
+   "built": "2026-12-24T04:58:17+00:00",
+   "size": 2646607,
+   "sha256": "9fe7eb66f33f90ef6daa09f838be93955dc224479f5020bde47599b74b1b1a7f",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_4b_v3",
+   "path": "2026-12-24_1404_a47f837/kern-wave_4b_v3-a47f837.zip",
+   "built": "2026-12-24T05:04:05+00:00",
+   "size": 2643585,
+   "sha256": "37839e1e4c7920c21d9e45f469847a1a761d6d410d913eb341b8ade0a0cd694d",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_5",
+   "path": "2026-12-24_1404_a47f837/kern-wave_5-a47f837.zip",
+   "built": "2026-12-24T04:57:55+00:00",
+   "size": 2672960,
+   "sha256": "a8aa3d886e2cb32828b320e48fac0151f2478113e1105080b717f3b9a0e90c88",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_5_v3",
+   "path": "2026-12-24_1404_a47f837/kern-wave_5_v3-a47f837.zip",
+   "built": "2026-12-24T05:03:47+00:00",
+   "size": 2669861,
+   "sha256": "8c9b2859aec39d0685f67b0d3c8805601e5ce130e1d773d33dd27b4c2355e938",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_7b",
+   "path": "2026-12-24_1404_a47f837/kern-wave_7b-a47f837.zip",
+   "built": "2026-12-24T04:58:29+00:00",
+   "size": 2659675,
+   "sha256": "b37cc9d91fabaa22b4569fd41ae3e889745dd2a4ca30207b1cb845c92bcdf2ea",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  },
+  {
+   "board": "wave_7b_v3",
+   "path": "2026-12-24_1404_a47f837/kern-wave_7b_v3-a47f837.zip",
+   "built": "2026-12-24T05:03:33+00:00",
+   "size": 2656696,
+   "sha256": "aa06a0d478f69fe90eb655d3742a142a434090104c1ad972681a5a8107a56005",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51507562804": [
+  {
+   "board": "guition_43_v3",
+   "path": "2026-12-24_1321_46dde53/kern-guition_43_v3-46dde53.zip",
+   "built": "2026-12-24T04:21:47+00:00",
+   "size": 2729734,
+   "sha256": "56ee95bff055321c20583ede42c2ec86fba34102fcdb140f995e7faefdb8af76",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ],
+ "51501946079": [
+  {
+   "board": "guition_43_v3",
+   "path": "2026-12-24_1258_567ddce/kern-guition_43_v3-567ddce.zip",
+   "built": "2026-12-24T03:58:27+00:00",
+   "size": 2723699,
+   "sha256": "bc4b8717c22b2dbacc04cafa473bf79a6de5720dca387b80f06409026b5a542a",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
+ ]
+}
