@@ -4,7 +4,7 @@ Firmware built from this fork of Kern, newest first. The source is on [`Guition_
 
 **Newest: [kern-guition_7_v3-1cb2aee.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-25_0959_1cb2aee/kern-guition_7_v3-1cb2aee.zip)**, built 2026-12-25 09:59 KST from [`1cb2aee`](https://github.com/BenHyun/Kern/commit/1cb2aee2cd35c5b04e8c05a6b55fca09a7eec1f9)
 
-> This is unsigned test firmware. Do not use it for wallets that hold real funds.
+> This is test firmware, not signed with the official release keys. All of it is based on Kern 0.0.23. Do not use it for wallets that hold real funds.
 
 ## Which file to take
 

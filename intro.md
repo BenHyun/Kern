@@ -4,7 +4,7 @@ Firmware built from this fork of Kern, newest first. The source is on [`Guition_
 
 {latest}
 
-> This is unsigned test firmware. Do not use it for wallets that hold real funds.
+> This is test firmware, not signed with the official release keys. All of it is based on Kern 0.0.23. Do not use it for wallets that hold real funds.
 
 ## Which file to take
 
