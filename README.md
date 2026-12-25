@@ -17,7 +17,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 |---|---|
 | 7-inch board: screen, touch, QR scanning | On the board |
 | Reading 50 dice from one photo | On the board |
-| One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
+| One-by-one dice check, dotted QR codes, metal plates, blank plate backup and camera reading | Only in the simulator and automatic tests |
 
 > This is test firmware. Do not use it for wallets that hold real funds.
 
@@ -58,8 +58,11 @@ Oldest first. All of this work was done on 2026-12-24.
    Also reads plates whose columns run from 1 to 2048. The order in which the words and checksum make sense is chosen, and the backup page has a button to switch the order.<br>
    Main files: `main/utils/seed_plate.c`
 12. **Backup page for blank plates** ([`f49ea51`](https://github.com/BenHyun/Kern/commit/f49ea51e9e5c119f49065601a430e7884cda1bef))<br>
-   **Back Up > Blank Plate** shows the dots to punch on a plate without squares. 25 guide dots along the top and left edges take the place of the grid lines. 24 words are split over two plates. The camera cannot read this layout yet.<br>
+   **Back Up > Blank Plate** shows the dots to punch on a plate without squares. 25 guide dots along the top and left edges take the place of the grid lines. 24 words are split over two plates. The next commit adds reading it with the camera.<br>
    Main files: `main/pages/home/backup/mnemonic_plate.c`, `main/ui/word_grid.c`
+13. **Reading blank plates with the camera** ([`1cb2aee`](https://github.com/BenHyun/Kern/commit/1cb2aee2cd35c5b04e8c05a6b55fca09a7eec1f9))<br>
+   **Load Mnemonic > From Blank Plate** reads the layout from the previous commit. The 25 guide dots show where every square is, so punches that are slightly off are still read. Holes and dents both work, held any way up. 24 words are read off two plates, and the checksum tells which one comes first. Every row can be compared with the photo and corrected.<br>
+   Files: `main/utils/guide_dots.c`, `main/utils/seed_plate.c`, `main/pages/load_mnemonic/plate_scan.c`
 
 ---
 
