@@ -1,6 +1,15 @@
 {
  "builds": [
   {
+   "run": 51704027527,
+   "commit": "b3ea075e6b34b41b693ecdf8ada2b17d53baa2dc",
+   "branch": "Guition_7",
+   "folder": "2026-12-25_1049_b3ea075",
+   "title": "Guide pages before the camera",
+   "description": "the dice scan, **From Metal Plate** and **From Blank Plate** first show a picture of what they read and how to prepare it. A tap goes on to the camera. Has everything from the builds below.",
+   "checked": "works on the 7-inch board"
+  },
+  {
    "run": 51697532636,
    "commit": "1cb2aee2cd35c5b04e8c05a6b55fca09a7eec1f9",
    "branch": "Guition_7",
