@@ -17,7 +17,10 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 |---|---|
 | 7-inch board: screen, touch, QR scanning | On the board |
 | Reading 50 dice from one photo | On the board |
-| One-by-one dice check, dotted QR codes, metal plates, blank plate backup and camera reading | Only in the simulator and automatic tests |
+| Reading blank plates with the camera | On the board |
+| One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
+
+Ready-built firmware of every version, with its commit, build time and description, is on the [`firmware`](https://github.com/BenHyun/Kern/tree/firmware) branch.
 
 > This is test firmware. Do not use it for wallets that hold real funds.
 
