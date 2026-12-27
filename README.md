@@ -11,7 +11,7 @@
 
 ## What this fork adds
 
-This fork adds the features below to the original [odudex/Kern](https://github.com/odudex/Kern). **The code is on the [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7) branch ([PR 3](https://github.com/BenHyun/Kern/pull/3)) and has not been merged into `master` yet.** The test board is the 7-inch Guition JC1060P470C_I_W_Y, built as `guition_7_v3`.
+This fork adds the features below to the original [odudex/Kern](https://github.com/odudex/Kern). **Unless noted otherwise, the code is on the [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7) branch ([PR 3](https://github.com/BenHyun/Kern/pull/3)) and has not been merged into `master` yet.** The test board is the 7-inch Guition JC1060P470C_I_W_Y, built as `guition_7_v3`.
 
 | Feature | Checked |
 |---|---|
@@ -20,6 +20,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 | Reading blank plates with the camera | On the board |
 | Guide pages before the camera | On the board |
 | One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
+| Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
 
 Ready-built firmware of every version, with its commit, build time and description, is on the [`firmware`](https://github.com/BenHyun/Kern/tree/firmware) branch.
 
@@ -27,7 +28,7 @@ Ready-built firmware of every version, with its commit, build time and descripti
 
 ### Commit by commit
 
-Oldest first. Commits 1 to 12 are from 2026-12-24, the later ones from 2026-12-25.
+Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, the later ones from 2026-12-27.
 
 1. **Read 50 dice from one photo to make a mnemonic** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
    Adds a camera button to the dice page. It reads only the top faces of dice that lie scattered or touch each other, and leaves out the dots on their sides. The numbers are shown on the photo, where each one can be corrected, removed or added; uncertain dice are orange. Rolls are used in the order they lie, never sorted by value, which would lose entropy.<br>
@@ -70,6 +71,12 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, the later ones from 2026-12-2
 14. **Show what to prepare before the camera starts** ([`b3ea075`](https://github.com/BenHyun/Kern/commit/b3ea075e6b34b41b693ecdf8ada2b17d53baa2dc))<br>
    The dice scan, **From Metal Plate** and **From Blank Plate** first show a picture of what they read and how to prepare it. A tap goes on to the camera. The two plate pages point to each other, because one is easily taken for the other.<br>
    Main files: `main/pages/shared/photo_guide.c`, `tools/guide_photos`
+15. **Keep crash output off in every build** ([`47b8f1e`](https://github.com/BenHyun/Kern/commit/47b8f1e6c4d929eb0335af88dceefe8d962f2cf4))<br>
+   After a crash, the firmware restarts without printing or storing memory, which could hold a seed. The build stops with an error if that output is ever turned on.<br>
+   Main files: `sdkconfig.defaults`, `main/CMakeLists.txt`
+16. **Mnemonics on a smart card** ([`10601dc`](https://github.com/BenHyun/Kern/commit/10601dce6b96cb62dad4c705b2e8f5a42a62b9a5), on the `Guition_7_SmartCard` branch)<br>
+   **Back Up > Save to Smart Card** and **Load Mnemonic > From Smart Card** write, read and erase mnemonics on a card in a USB reader. The card needs the open source [SeedKeeper](https://github.com/Toporin/Seedkeeper-Applet) program, which protects them with a PIN. What is saved is read back and compared. A passphrase is not saved. Not tested with a real reader and card yet.<br>
+   Main files: `main/smartcard`, `main/pages/shared/smartcard_page.c`
 
 ---
 
