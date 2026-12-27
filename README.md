@@ -77,7 +77,6 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, th
 16. **Mnemonics on a smart card** ([`10601dc`](https://github.com/BenHyun/Kern/commit/10601dce6b96cb62dad4c705b2e8f5a42a62b9a5), on the `Guition_7_SmartCard` branch)<br>
    **Back Up > Save to Smart Card** and **Load Mnemonic > From Smart Card** write, read and erase mnemonics on a card in a USB reader. The card needs the open source [SeedKeeper](https://github.com/Toporin/Seedkeeper-Applet) program, which protects them with a PIN. What is saved is read back and compared. A passphrase is not saved. Not tested with a real reader and card yet.<br>
    Main files: `main/smartcard`, `main/pages/shared/smartcard_page.c`
-
 17. **Install SeedKeeper on a blank card without a computer** ([`fca9b70`](https://github.com/BenHyun/Kern/commit/fca9b705546c2aa2313c9decd3530a293e9bae33), on the `Guition_7_SmartCard` branch)<br>
    When the card in the reader is blank, Kern offers to install SeedKeeper from its published file, `SeedKeeper-v0.2-0.1.cap`, on the SD card. It takes no other file. A card with other keys than the usual ones is left alone, because repeated wrong attempts can destroy a card. The result was compared with the installer used on computers (GlobalPlatformPro) on a simulated card. Not tested with a real card yet.<br>
    Main files: `main/smartcard/globalplatform.c`, `main/smartcard/seedkeeper_install.c`, `main/pages/shared/smartcard_page.c`
