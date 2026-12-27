@@ -30,6 +30,7 @@
 typedef enum {
   JOB_NONE,
   JOB_OPEN,
+  JOB_READ_FILES,
   JOB_INSTALL,
   JOB_SET_UP,
   JOB_ENTER_PIN,
@@ -62,6 +63,10 @@ static struct {
   seedkeeper_item_t items[MAX_ITEMS];
   size_t count, others;
   size_t chosen;
+  uint8_t *applet; // To install, with these keys
+  size_t applet_len;
+  card_keys_t keys;
+  bool usual_keys;
   volatile uint8_t percent;
 
   lv_timer_t *timer;
@@ -156,7 +161,7 @@ static card_status_t read_applet(uint8_t **file, size_t *len) {
 }
 
 // The usual keys, unless there is a file with others
-static card_status_t read_keys(card_keys_t *keys) {
+static card_status_t read_keys(card_keys_t *keys, bool *usual) {
   char **names = NULL;
   int count = 0, found = 0;
   card_status_t status = CARD_OK;
@@ -179,20 +184,14 @@ static card_status_t read_keys(card_keys_t *keys) {
     free(text);
   }
   sd_card_free_file_list(names, count);
+  *usual = !found;
   return status;
 }
 
-static card_status_t install(void) {
-  uint8_t *file;
-  size_t len = 0;
-  card_keys_t keys;
-  card_status_t status = read_applet(&file, &len);
-  if (status == CARD_OK)
-    status = read_keys(&keys);
-  if (status == CARD_OK)
-    status = seedkeeper_install(file, len, &keys, &s.percent);
-  free(file);
-  return status;
+static void forget_applet(void) {
+  free(s.applet);
+  s.applet = NULL;
+  secure_memzero(&s.keys, sizeof(s.keys));
 }
 
 static void run_job(void) {
@@ -200,8 +199,13 @@ static void run_job(void) {
   case JOB_OPEN:
     s.status = seedkeeper_open(LOOK_MS, &s.info);
     break;
+  case JOB_READ_FILES:
+    s.status = read_applet(&s.applet, &s.applet_len);
+    if (s.status == CARD_OK)
+      s.status = read_keys(&s.keys, &s.usual_keys);
+    break;
   case JOB_INSTALL:
-    s.status = install();
+    s.status = seedkeeper_install(s.applet, s.applet_len, &s.keys, &s.percent);
     break;
   case JOB_SET_UP:
     s.status = seedkeeper_set_up(s.pin);
@@ -318,7 +322,7 @@ static void show_percent(void) {
                         (unsigned)s.percent);
 }
 
-static void install_confirm_cb(bool confirmed, void *user_data) {
+static void keys_confirm_cb(bool confirmed, void *user_data) {
   (void)user_data;
   if (!confirmed) {
     leave();
@@ -330,6 +334,43 @@ static void install_confirm_cb(bool confirmed, void *user_data) {
   start_job(JOB_INSTALL, NULL);
 }
 
+static void print_key(const uint8_t key[CARD_KEY_SIZE],
+                      char out[2 * CARD_KEY_SIZE + 4]) {
+  size_t at = 0;
+  for (size_t i = 0; i < CARD_KEY_SIZE; i++) {
+    if (i && i % 4 == 0)
+      out[at++] = i == CARD_KEY_SIZE / 2 ? '\n' : ' ';
+    at += (size_t)snprintf(out + at, 3, "%02X", key[i]);
+  }
+}
+
+// Shows them, to be compared with what the seller wrote.
+static void files_read(void) {
+  if (s.status != CARD_OK) {
+    forget_applet();
+    show_failure(s.status);
+    return;
+  }
+  char enc[2 * CARD_KEY_SIZE + 4], mac[sizeof(enc)], text[160];
+  print_key(s.keys.enc, enc);
+  print_key(s.keys.mac, mac);
+  if (s.usual_keys)
+    snprintf(text, sizeof(text), "Install with the usual keys?\n%s", enc);
+  else
+    snprintf(text, sizeof(text),
+             "Install with the keys from the SD card?\nENC:\n%s\nMAC:\n%s", enc,
+             mac);
+  dialog_show_confirm(text, keys_confirm_cb, NULL, DIALOG_STYLE_OVERLAY);
+}
+
+static void install_confirm_cb(bool confirmed, void *user_data) {
+  (void)user_data;
+  if (confirmed)
+    start_job(JOB_READ_FILES, "Reading the SD card...");
+  else
+    leave();
+}
+
 static void ask_install(void) {
   dialog_show_danger_confirm(
       "This card has no SeedKeeper on it.\nInstall it from the SD card?\nOnly "
@@ -338,10 +379,9 @@ static void ask_install(void) {
 }
 
 static void installed(void) {
+  forget_applet();
   if (s.status == CARD_OK) {
     start_looking();
-  } else if (s.status == CARD_NO_FILE || s.status == CARD_BAD_KEYS) {
-    show_failure(s.status);
   } else {
     // Not again by itself: a card counts wrong attempts.
     clear_screen();
@@ -686,6 +726,9 @@ static void finish_job(void) {
   case JOB_OPEN:
     opened();
     break;
+  case JOB_READ_FILES:
+    files_read();
+    break;
   case JOB_INSTALL:
     installed();
     break;
@@ -835,6 +878,7 @@ void smartcard_page_destroy(void) {
     worker_task_wait();
   }
   seedkeeper_close();
+  forget_applet();
   ui_delete_obj(&s.progress);
   clear_screen();
   ui_delete_obj(&s.screen);

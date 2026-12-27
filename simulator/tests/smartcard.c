@@ -116,6 +116,10 @@ static void install_applet(const char *cap) {
                           &fake_manager.keys));
     fake_manager.scp = 2;
     click("Yes");
+    wait_for("Install with the usual keys?\n40414243 44454647\n48494A4B "
+             "4C4D4E4F");
+    SHOT("usual_keys");
+    click("Yes");
     wait_for("OK");
     SHOT("other_keys");
     left = false;
@@ -138,6 +142,11 @@ static void install_applet(const char *cap) {
     f = fopen(keys, "wb");
     assert(f && fputs(message, f) >= 0 && !fclose(f));
     wait_for(BLANK);
+    click("Yes");
+    wait_for("Install with the keys from the SD card?\nENC:\n00112233 "
+             "44556677\n8899AABB CCDDEEFF\nMAC:\n0F1E2D3C 4B5A6978\n8796A5B4 "
+             "C3D2E1F0");
+    SHOT("keys");
     click("Yes");
     run_timers(100);
     SHOT("installing");
