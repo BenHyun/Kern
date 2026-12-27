@@ -23,6 +23,7 @@ void fake_manager_new(void) {
   memset(&fake_manager, 0, sizeof(fake_manager));
   memset(&m, 0, sizeof(m));
   fake_manager.scp = 3;
+  fake_manager.keys = card_keys_usual;
   fake_manager.room = sizeof(fake_manager.code);
 }
 
@@ -94,9 +95,7 @@ static void prove(uint8_t which, uint8_t out[16]) {
 }
 
 static size_t initialize_update(const uint8_t *in, uint8_t *out) {
-  uint8_t key[16], proof[16];
-  for (int i = 0; i < 16; i++)
-    key[i] = (uint8_t)(0x40 + i + (fake_manager.other_keys ? 1 : 0));
+  uint8_t proof[16];
   memcpy(m.host, in + 5, 8);
   if (crypto_random_bytes(m.card, 8) != CRYPTO_OK)
     return word(out, 0, 0x6F00);
@@ -110,7 +109,7 @@ static size_t initialize_update(const uint8_t *in, uint8_t *out) {
     uint8_t data[32] = {[11] = 0x06, [14] = 0x80, [15] = 1};
     memcpy(data + 16, m.host, 8);
     memcpy(data + 24, m.card, 8);
-    cmac(key, data, 32, m.mac_key);
+    cmac(fake_manager.keys.mac, data, 32, m.mac_key);
     prove(0, proof);
     out[12] = 0x70;
     memcpy(out + 13, m.card, 8);
@@ -119,9 +118,9 @@ static size_t initialize_update(const uint8_t *in, uint8_t *out) {
     return word(out, 32, 0x9000);
   }
   uint8_t data[16] = {0x01, 0x82, m.card[0], m.card[1]};
-  des_cbc(key, data, 16, m.enc_key, true);
+  des_cbc(fake_manager.keys.enc, data, 16, m.enc_key, true);
   data[1] = 0x01;
-  des_cbc(key, data, 16, m.mac_key, true);
+  des_cbc(fake_manager.keys.mac, data, 16, m.mac_key, true);
   prove(0, proof);
   memcpy(out + 12, m.card, 8);
   memcpy(out + 20, proof, 8);

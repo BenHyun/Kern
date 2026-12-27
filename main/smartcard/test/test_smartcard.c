@@ -286,6 +286,40 @@ static void test_des(void) {
   CHECK(!memcmp(back, clear, sizeof(back)));
 }
 
+static void test_keys(void) {
+  name = "keys";
+#define K1 "00112233445566778899AABBCCDDEEFF"
+#define K2 "0F1E2D3C4B5A69788796A5B4C3D2E1F0"
+  static const struct {
+    const char *text;
+    bool good;
+  } cases[] = {
+      {"enc=" K1 "\nmac=" K2, true},
+      {"MAC " K2 " ENC " K1, true},
+      {"S-ENC: " K1 "\r\rS-MAC: " K2 "\r", true},
+      {"", false},
+      {"enc=" K1, false},
+      {K1 "\n" K2, false},
+      {"enc\n" K1 "\nmac\n" K2, false},
+      {"enc=" K1 "0\nmac=" K2, false},
+      {"enc=" K1 "\nmac=0F1E2D3C4B5A69788796A5B4C3D2E1", false},
+      {"enc=" K1 "\nmac=" K2 "\nenc=" K2, false},
+      {"enc/mac=" K1 "\nmac=" K2, false},
+      {"enc=G0112233445566778899AABBCCDDEEFF\nmac=" K2, false},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    // Without an end, so that reading on is noticed
+    size_t len = strlen(cases[i].text);
+    uint8_t *text = malloc(len ? len : 1);
+    card_keys_t keys;
+    memcpy(text, cases[i].text, len);
+    bool good = card_keys_read(text, len, &keys);
+    CHECK(good == cases[i].good);
+    CHECK(!good || (keys.enc[15] == 0xFF && keys.mac[15] == 0xF0));
+    free(text);
+  }
+}
+
 static void test_install(void) {
   name = "install";
   static uint8_t code[20000];
@@ -308,7 +342,8 @@ static void test_install(void) {
         ccid_sim = (ccid_sim_t){.kind = (ccid_sim_kind_t)kind};
         CHECK(seedkeeper_open(0, &info) == CARD_NO_APPLET);
         CHECK(ccid_connect(0) == CARD_OK);
-        CHECK(gp_install(&package, &percent) == CARD_OK && percent == 100);
+        CHECK(gp_install(&package, &card_keys_usual, &percent) == CARD_OK &&
+              percent == 100);
         CHECK(fake_manager.code_len == sizeof(code) &&
               !memcmp(fake_manager.code, code, sizeof(code)));
         CHECK(fake_manager.applet_len == 11 &&
@@ -324,7 +359,7 @@ static void test_install(void) {
       fake_manager.scp = scp;
       package.code_len = len;
       CHECK(ccid_connect(0) == CARD_OK);
-      CHECK(gp_install(&package, &percent) == CARD_OK);
+      CHECK(gp_install(&package, &card_keys_usual, &percent) == CARD_OK);
       CHECK(fake_manager.code_len == len);
       seedkeeper_close();
     }
@@ -333,17 +368,31 @@ static void test_install(void) {
     // Not a blank card: its keys are not tried
     fake_card_new(false);
     fake_manager.scp = scp;
-    fake_manager.other_keys = true;
+    card_keys_t keys;
+    static const char message[] =
+        "J3R\r\nCDKenc : 00112233445566778899aabbccddeeff\r\n"
+        "CDKmac : 0F1E2D3C4B5A69788796A5B4C3D2E1F0\r\n"
+        "CDKkek : FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF\r\n\r\nSCP02";
+    CHECK(card_keys_read((const uint8_t *)message, strlen(message), &keys));
+    CHECK(keys.enc[1] == 0x11 && keys.mac[15] == 0xF0);
+    fake_manager.keys = keys;
     CHECK(ccid_connect(0) == CARD_OK);
-    CHECK(gp_install(&package, &percent) == CARD_OTHER_KEYS);
+    CHECK(gp_install(&package, &card_keys_usual, &percent) == CARD_OTHER_KEYS);
     CHECK(fake_manager.authenticated == 0);
+    card_keys_t swapped;
+    memcpy(swapped.enc, keys.mac, sizeof(keys.mac));
+    memcpy(swapped.mac, keys.enc, sizeof(keys.enc));
+    CHECK(gp_install(&package, &swapped, &percent) == CARD_OTHER_KEYS);
+    CHECK(fake_manager.authenticated == 0);
+    CHECK(gp_install(&package, &keys, &percent) == CARD_OK);
+    CHECK(fake_manager.authenticated == 1 && !fake_manager.refused);
     seedkeeper_close();
 
     fake_card_new(false);
     fake_manager.scp = scp;
     fake_manager.room = 10000;
     CHECK(ccid_connect(0) == CARD_OK);
-    CHECK(gp_install(&package, &percent) == CARD_FULL);
+    CHECK(gp_install(&package, &card_keys_usual, &percent) == CARD_FULL);
     CHECK(seedkeeper_open(0, &info) == CARD_NO_APPLET);
     seedkeeper_close();
   }
@@ -351,22 +400,25 @@ static void test_install(void) {
   fake_card_new(false);
   ccid_sim = (ccid_sim_t){.unplug_after = 40};
   CHECK(ccid_connect(0) == CARD_OK);
-  CHECK(gp_install(&package, &percent) == CARD_NO_READER);
+  CHECK(gp_install(&package, &card_keys_usual, &percent) == CARD_NO_READER);
   seedkeeper_close();
   ccid_sim = (ccid_sim_t){0};
   CHECK(ccid_connect(0) == CARD_OK);
-  CHECK(gp_install(&package, &percent) == CARD_OK);
+  CHECK(gp_install(&package, &card_keys_usual, &percent) == CARD_OK);
   seedkeeper_close();
 
   // Any other file
   fake_card_new(false);
   static uint8_t file[SEEDKEEPER_FILE_SIZE];
-  CHECK(seedkeeper_install(file, sizeof(file), &percent) == CARD_NO_FILE);
-  CHECK(seedkeeper_install(file, 10, &percent) == CARD_NO_FILE);
+  CHECK(seedkeeper_install(file, sizeof(file), &card_keys_usual, &percent) ==
+        CARD_NO_FILE);
+  CHECK(seedkeeper_install(file, 10, &card_keys_usual, &percent) ==
+        CARD_NO_FILE);
 }
 
 int main(void) {
   test_des();
+  test_keys();
   test_install();
   test_atr();
   test_descriptors();

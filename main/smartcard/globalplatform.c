@@ -22,10 +22,6 @@
 #define LOAD_BLOCK 240
 #define MAX_AID 16
 
-static const uint8_t blank_key[KEY] = {0x40, 0x41, 0x42, 0x43, 0x44, 0x45,
-                                       0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B,
-                                       0x4C, 0x4D, 0x4E, 0x4F};
-
 typedef struct {
   uint8_t scp; // 2 or 3
   uint8_t mac_key[KEY];
@@ -180,7 +176,7 @@ static bool derive(const uint8_t *key, uint8_t what, uint8_t bits,
   return cmac(key, data, sizeof(data), out);
 }
 
-static card_status_t authenticate(session_t *s) {
+static card_status_t authenticate(session_t *s, const card_keys_t *keys) {
   uint8_t command[5 + CHALLENGE + 1] = {CLA_GP, INS_INITIALIZE_UPDATE, 0, 0,
                                         CHALLENGE};
   uint8_t *host = command + 5;
@@ -204,7 +200,7 @@ static card_status_t authenticate(session_t *s) {
     memcpy(context, host, CHALLENGE);
     memcpy(context + CHALLENGE, answer + 13, CHALLENGE);
     card_proof = answer + 21;
-    if (!derive(blank_key, 0x06, 0x80, context, s->mac_key) ||
+    if (!derive(keys->mac, 0x06, 0x80, context, s->mac_key) ||
         !derive(s->mac_key, 0x00, 0x40, context, mine) ||
         !derive(s->mac_key, 0x01, 0x40, context, proof))
       return CARD_IO;
@@ -216,10 +212,11 @@ static card_status_t authenticate(session_t *s) {
     for (int which = 0; which < 2; which++) {
       uint8_t data[KEY] = {0x01, which ? 0x01 : 0x82, card[0], card[1]};
       uint8_t *key = which ? s->mac_key : enc_key;
-      des2_encrypt(blank_key, data, key);
+      const uint8_t *fixed = which ? keys->mac : keys->enc;
+      des2_encrypt(fixed, data, key);
       for (size_t i = 0; i < DES_BLOCK; i++)
         data[DES_BLOCK + i] ^= key[i];
-      des2_encrypt(blank_key, data + DES_BLOCK, key + DES_BLOCK);
+      des2_encrypt(fixed, data + DES_BLOCK, key + DES_BLOCK);
     }
     uint8_t block[24] = {[16] = 0x80};
     memcpy(block, host, CHALLENGE);
@@ -316,7 +313,7 @@ static card_status_t make_selectable(session_t *s,
   return status == CARD_OK ? status_of(sw) : status;
 }
 
-card_status_t gp_install(const gp_package_t *package,
+card_status_t gp_install(const gp_package_t *package, const card_keys_t *keys,
                          volatile uint8_t *percent) {
   session_t s = {0};
   *percent = 0;
@@ -324,7 +321,7 @@ card_status_t gp_install(const gp_package_t *package,
     return CARD_IO;
   card_status_t status = select_manager(&s);
   if (status == CARD_OK)
-    status = authenticate(&s);
+    status = authenticate(&s, keys);
   if (status == CARD_OK)
     status = start_load(&s, package);
   if (status == CARD_OK)

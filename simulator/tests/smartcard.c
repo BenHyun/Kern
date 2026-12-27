@@ -109,22 +109,39 @@ static void install_applet(const char *cap) {
     fclose(f);
 
     /* Its keys are not the usual ones: no second time */
-    fake_manager.other_keys = true;
+    static const char message[] =
+        "CDKenc : 00112233445566778899AABBCCDDEEFF\r\n"
+        "CDKmac : 0F1E2D3C4B5A69788796A5B4C3D2E1F0\r\nSCP02\r\n";
+    assert(card_keys_read((const uint8_t *)message, strlen(message),
+                          &fake_manager.keys));
+    fake_manager.scp = 2;
     click("Yes");
-    wait_for("This card has keys of its own, so Kern cannot install "
-             "SeedKeeper. Nothing on it was changed.\nDo not try this card "
-             "again.");
+    wait_for("OK");
     SHOT("other_keys");
     left = false;
     click("OK");
     assert(left && !fake_manager.authenticated);
-    fake_manager.other_keys = false;
+
+    /* With a file of keys, first a bad one */
+    char keys[64];
+    snprintf(keys, sizeof(keys), "%s/Card-Keys.txt", dir);
+    f = fopen(keys, "wb");
+    assert(f && fputs("enc 0011", f) >= 0 && !fclose(f));
     smartcard_page_create_for_backup(lv_screen_active(), returned);
     pass_text_guide();
     wait_for(BLANK);
     click("Yes");
+    wait_for("OK");
+    SHOT("bad_keys");
+    assert(!fake_manager.authenticated);
+    click("OK");
+    f = fopen(keys, "wb");
+    assert(f && fputs(message, f) >= 0 && !fclose(f));
+    wait_for(BLANK);
+    click("Yes");
     run_timers(100);
     SHOT("installing");
+    unlink(keys);
     unlink(path);
   } else {
     left = false;

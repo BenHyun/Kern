@@ -96,8 +96,13 @@ static const char *status_text(card_status_t status) {
   case CARD_NO_APPLET:
     return "This card has no SeedKeeper on it.";
   case CARD_OTHER_KEYS:
-    return "This card has keys of its own, so Kern cannot install SeedKeeper. "
-           "Nothing on it was changed.\nDo not try this card again.";
+    return "This card has other keys than Kern used. Nothing on it was "
+           "changed.\nPut the keys from its seller in " CARD_KEYS_FILE
+           ".txt on the SD card. Do not try the same keys again.";
+  case CARD_BAD_KEYS:
+    return "Kern cannot read the keys in " CARD_KEYS_FILE
+           ".txt on the SD card. It needs one such file, with a line for ENC "
+           "and one for MAC, of 32 digits each.";
   case CARD_NO_FILE:
     return "Put the file " SEEDKEEPER_FILE
            " on the SD card, and the SD card into Kern.\nIt is "
@@ -150,12 +155,42 @@ static card_status_t read_applet(uint8_t **file, size_t *len) {
   return *file ? CARD_OK : CARD_NO_FILE;
 }
 
+// The usual keys, unless there is a file with others
+static card_status_t read_keys(card_keys_t *keys) {
+  char **names = NULL;
+  int count = 0, found = 0;
+  card_status_t status = CARD_OK;
+  *keys = card_keys_usual;
+  if (sd_card_list_files(SD_CARD_MOUNT_POINT, &names, &count) != ESP_OK)
+    return CARD_NO_FILE;
+  for (int i = 0; i < count; i++) {
+    if (strncasecmp(names[i], CARD_KEYS_FILE, strlen(CARD_KEYS_FILE)) != 0)
+      continue;
+    char path[300];
+    uint8_t *text = NULL;
+    size_t len = 0;
+    int n = snprintf(path, sizeof(path), SD_CARD_MOUNT_POINT "/%s", names[i]);
+    // Which of two are the right ones cannot be told.
+    if (found++ || n < 0 || (size_t)n >= sizeof(path) ||
+        sd_card_file_size(path, &len) != ESP_OK || len > CARD_KEYS_MAX_FILE ||
+        sd_card_read_file(path, &text, &len) != ESP_OK ||
+        !card_keys_read(text, len, keys))
+      status = CARD_BAD_KEYS;
+    free(text);
+  }
+  sd_card_free_file_list(names, count);
+  return status;
+}
+
 static card_status_t install(void) {
   uint8_t *file;
   size_t len = 0;
+  card_keys_t keys;
   card_status_t status = read_applet(&file, &len);
   if (status == CARD_OK)
-    status = seedkeeper_install(file, len, &s.percent);
+    status = read_keys(&keys);
+  if (status == CARD_OK)
+    status = seedkeeper_install(file, len, &keys, &s.percent);
   free(file);
   return status;
 }
@@ -305,7 +340,7 @@ static void ask_install(void) {
 static void installed(void) {
   if (s.status == CARD_OK) {
     start_looking();
-  } else if (s.status == CARD_NO_FILE) {
+  } else if (s.status == CARD_NO_FILE || s.status == CARD_BAD_KEYS) {
     show_failure(s.status);
   } else {
     // Not again by itself: a card counts wrong attempts.

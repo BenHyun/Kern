@@ -149,6 +149,7 @@ set(STUB_SOURCES
 set(APP_UTIL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/ui/display_cleanup.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/session_cleanup.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/card_keys.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/ccid.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/des.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/globalplatform.c

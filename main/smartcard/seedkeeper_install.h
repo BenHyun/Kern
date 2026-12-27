@@ -6,6 +6,7 @@
 #define SEEDKEEPER_INSTALL_H
 
 #include "../utils/attributes.h"
+#include "card_keys.h"
 #include "card_status.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -19,8 +20,9 @@ KERN_WARN_UNUSED_RESULT bool seedkeeper_is_file(const uint8_t *file,
                                                 size_t len);
 
 /* CARD_NO_FILE if it is another file. After CARD_OTHER_KEYS, do not try the
- * same card again. */
+ * same card with the same keys again. */
 KERN_WARN_UNUSED_RESULT card_status_t
-seedkeeper_install(const uint8_t *file, size_t len, volatile uint8_t *percent);
+seedkeeper_install(const uint8_t *file, size_t len, const card_keys_t *keys,
+                   volatile uint8_t *percent);
 
 #endif // SEEDKEEPER_INSTALL_H

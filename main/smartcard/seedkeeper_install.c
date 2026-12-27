@@ -65,6 +65,7 @@ static bool find_component(const uint8_t *file, size_t len, const char *name,
 }
 
 card_status_t seedkeeper_install(const uint8_t *file, size_t len,
+                                 const card_keys_t *keys,
                                  volatile uint8_t *percent) {
   static const uint8_t applet[] = "SeedKeeper"; // The last byte, 0, counts
   *percent = 0;
@@ -96,7 +97,7 @@ card_status_t seedkeeper_install(const uint8_t *file, size_t len,
   };
   card_status_t status = ok ? ccid_connect(CONNECT_MS) : CARD_NO_FILE;
   if (status == CARD_OK)
-    status = gp_install(&package, percent);
+    status = gp_install(&package, keys, percent);
   free(code);
   return status;
 }

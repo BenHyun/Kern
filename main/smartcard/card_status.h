@@ -22,8 +22,9 @@ typedef enum {
   CARD_TOO_OLD,    // The applet cannot do this
   CARD_BAD_DATA,   // What the card gave back is damaged
   CARD_REFUSED,    // Any other answer
-  CARD_OTHER_KEYS, // Not a blank card with the usual keys
+  CARD_OTHER_KEYS, // Than those Kern was given for it
   CARD_NO_FILE,    // The applet to install is not at hand
+  CARD_BAD_KEYS,   // The keys for the card cannot be read
 } card_status_t;
 
 #endif // CARD_STATUS_H
