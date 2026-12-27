@@ -1,0 +1,240 @@
+/* Saves, loads and erases mnemonics on a pretend smart card, by touch. */
+#include "core/key.h"
+#include "drive.h"
+#include "pages/home/backup/backup_menu.h"
+#include "pages/load_mnemonic/load_menu.h"
+#include "pages/shared/smartcard_page.h"
+#include "platform/ccid_sim/ccid_sim.h"
+#include "platform/ccid_sim/fake_card.h"
+#include "ui/nav.h"
+#include "utils/session_cleanup.h"
+#include <stdio.h>
+
+/* A published BIP39 test vector */
+#define WORDS                                                                  \
+  "legal winner thank year wave sausage worth useful legal winner thank "      \
+  "yellow"
+
+static char selected[256];
+static bool left;
+
+static void returned(void) {
+  smartcard_page_destroy();
+  left = true;
+}
+
+static bool select_mnemonic(const char *mnemonic, void (*retry_cb)(void)) {
+  (void)retry_cb;
+  snprintf(selected, sizeof(selected), "%s", mnemonic);
+  smartcard_page_destroy();
+  return true;
+}
+
+static void pass_text_guide(void) {
+  wait_for("Tap to continue");
+  tap(theme_screen_width() / 2, theme_screen_height() / 2);
+  assert(!label("Tap to continue"));
+}
+
+static void type_pin(const char *title, const char *pin) {
+  wait_for(title);
+  lv_obj_t *field = find(lv_screen_active(), &lv_textarea_class, NULL);
+  lv_obj_t *keyboard = find(lv_screen_active(), &lv_keyboard_class, NULL);
+  assert(field && keyboard);
+  lv_textarea_set_text(field, pin);
+  lv_obj_send_event(keyboard, LV_EVENT_READY, NULL);
+  run_timers(50);
+}
+
+static void wait_ok(const char *text) {
+  wait_for(text);
+  click("OK");
+}
+
+static void back(void) {
+  tap(theme_corner_button_width() / 2 + theme_small_padding(),
+      theme_corner_button_height() / 2 + theme_small_padding());
+}
+
+static void trash(void) {
+  lv_obj_t *icon = label(LV_SYMBOL_TRASH);
+  assert(icon);
+  lv_obj_send_event(lv_obj_get_parent(icon), LV_EVENT_CLICKED, NULL);
+  run_timers(50);
+}
+
+int main(int argc, char *argv[]) {
+  assert(argc == 3);
+  drive_init(atoi(argv[1]), atoi(argv[2]));
+  assert(key_load_from_mnemonic(WORDS, NULL, false));
+  char hex[9], name[32], save[40], text[96];
+  assert(key_get_fingerprint_hex(hex));
+  snprintf(name, sizeof(name), "Kern %s", hex);
+  snprintf(save, sizeof(save), "Save %s", name);
+
+  /* From nothing on the port to a new card, one thing at a time */
+  ccid_sim.absent = true;
+  smartcard_page_create_for_backup(lv_screen_active(), returned);
+  run_timers(100);
+  SHOT("guide");
+  pass_text_guide();
+  wait_for("Plug the card reader into the other USB port.");
+  SHOT("no_reader");
+  ccid_sim.absent = false;
+  ccid_sim.other = true;
+  wait_for("This USB device is not a smart card reader.");
+  ccid_sim.other = false;
+  ccid_sim.empty = true;
+  wait_for("Reader found. Put the card in.");
+  fake_card_new(false);
+  ccid_sim.empty = false;
+  wait_for("This card has no SeedKeeper on it. Install it with a computer "
+           "first.");
+  SHOT("no_applet");
+  ccid_sim.empty = true;
+  wait_for("Reader found. Put the card in.");
+  fake_card_new(true);
+  ccid_sim.empty = false;
+
+  wait_ok("This card is new. Choose a PIN for it.\nAfter 5 wrong PINs in a "
+          "row, the card locks.");
+  SHOT("new_pin");
+  type_pin("New Card PIN", "123");
+  wait_ok("A PIN has 4 to 16 characters.");
+  type_pin("New Card PIN", "1234");
+  type_pin("Repeat the PIN", "1235");
+  wait_ok("The two PINs differ. Choose one again.");
+  type_pin("New Card PIN", "1234");
+  type_pin("Repeat the PIN", "1234");
+  wait_for(save);
+  SHOT("empty_card");
+  click(save);
+  wait_for("Saved");
+  SHOT("saved");
+  click("OK");
+  assert(left);
+
+  /* Saving again finds it there, a wrong PIN counts */
+  left = false;
+  smartcard_page_create_for_backup(lv_screen_active(), returned);
+  pass_text_guide();
+  type_pin("Card PIN", "9999");
+  wait_for("Wrong PIN. 4 tries left.");
+  SHOT("wrong_pin");
+  click("OK");
+  type_pin("Card PIN", "1234");
+  wait_for(save);
+  assert(label(name));
+  click(save);
+  snprintf(text, sizeof(text),
+           "\"%s\" is already on the card.\nSave another copy?", name);
+  wait_for(text);
+  SHOT("again");
+  click("No");
+  back();
+  assert(left);
+
+  /* Another card, chosen for something else than loading a key */
+  smartcard_page_create_for_selection(lv_screen_active(), returned,
+                                      select_mnemonic);
+  pass_text_guide();
+  type_pin("Card PIN", "1234");
+  wait_for(name);
+  SHOT("load");
+  click(name);
+  for (int i = 0; i < 1000 && !selected[0]; i++)
+    run_timers(10);
+  assert(!strcmp(selected, WORDS));
+
+  /* The reader is pulled out under way */
+  smartcard_page_create_for_selection(lv_screen_active(), returned,
+                                      select_mnemonic);
+  pass_text_guide();
+  wait_for("Card PIN");
+  ccid_sim.absent = true;
+  type_pin("Card PIN", "1234");
+  wait_ok("Plug the card reader into the other USB port.");
+  ccid_sim.absent = false;
+
+  /* Erase it */
+  type_pin("Card PIN", "1234");
+  wait_for(name);
+  trash();
+  snprintf(text, sizeof(text), "Erase \"%s\" from the card?", name);
+  wait_for(text);
+  SHOT("erase");
+  click("No");
+  assert(label(name));
+  trash();
+  click("Yes");
+  wait_for("No mnemonic on this card");
+
+  /* Session lock at any moment */
+  session_cleanup_run();
+  run_timers(100);
+  assert(!label("Smart Card"));
+
+  /* PIN lost: use up every try */
+  smartcard_page_create_for_backup(lv_screen_active(), returned);
+  pass_text_guide();
+  wait_for("Card PIN");
+  click("Forgot?");
+  wait_for("Without the PIN, the card can only be erased, with EVERYTHING on "
+           "it.\nErase it?");
+  SHOT("forgot");
+  click("Yes");
+  wait_ok("The card is empty. It can be set up again.");
+  wait_ok("This card is new. Choose a PIN for it.\nAfter 5 wrong PINs in a "
+          "row, the card locks.");
+  type_pin("New Card PIN", "4321");
+  type_pin("Repeat the PIN", "4321");
+  wait_for(save);
+  click(save);
+  wait_ok("Saved");
+
+  /* Locked by wrong PINs */
+  smartcard_page_create_for_backup(lv_screen_active(), returned);
+  pass_text_guide();
+  for (int i = 4; i > 0; i--) {
+    type_pin("Card PIN", "0000");
+    snprintf(text, sizeof(text), "Wrong PIN. %d %s left.", i,
+             i == 1 ? "try" : "tries");
+    wait_ok(text);
+  }
+  type_pin("Card PIN", "0000");
+  wait_for("This card is locked after too many wrong PINs.\nErase it, with "
+           "EVERYTHING on it, to use it again?");
+  left = false;
+  click("No");
+  assert(left);
+
+  /* Leaving while it looks for a reader */
+  ccid_sim.absent = true;
+  smartcard_page_create_for_backup(lv_screen_active(), returned);
+  pass_text_guide();
+  run_timers(300);
+  left = false;
+  back();
+  assert(left);
+
+  /* From the menus */
+  load_menu_page_create(lv_screen_active(), returned);
+  load_menu_page_show();
+  click("From Smart Card");
+  pass_text_guide();
+  back();
+  wait_for("From Smart Card");
+  load_menu_page_destroy();
+  backup_menu_page_create(lv_screen_active(), returned);
+  backup_menu_page_show();
+  click("Save to Smart Card");
+  wait_for("Tap to continue");
+  back();
+  ui_nav_clear();
+  backup_menu_page_destroy();
+  session_cleanup_run();
+  key_unload();
+  puts("smart card pages: OK");
+  fflush(stdout);
+  _Exit(0);
+}

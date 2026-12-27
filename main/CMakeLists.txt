@@ -19,7 +19,7 @@ idf_component_register(
                   libwally-core cUR sd_card bbqr deflate_codec video spiffs
                   nvs_flash efuse esp_hw_support esp_app_format mbedtls bip138 bip377
                   esp_driver_ppa app_update bootloader_support secure_memory bsp_common
-                  bus_timeout spi_flash
+                  bus_timeout spi_flash espressif__usb
 )
 
 # A crash must never print or store RAM: it can hold seed or signing buffers.

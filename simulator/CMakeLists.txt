@@ -149,6 +149,8 @@ set(STUB_SOURCES
 set(APP_UTIL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/ui/display_cleanup.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/session_cleanup.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/ccid.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/seedkeeper.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/secure_memory/secure_memory.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/bip39_filter.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/camera_pipeline.c
@@ -251,6 +253,8 @@ option(SIM_WEBCAM "Enable webcam capture" OFF)
 set(PLATFORM_SIM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/bsp_sim/bsp_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/bsp_sim/pmic_sim.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/ccid_link_sim.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/fake_card.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/sd_card_sim/sd_card_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/video_sim/video_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/video_sim/stb_image_impl.c
@@ -335,6 +339,7 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/shared/address_checker.c
     ${APP_PAGES_DIR}/shared/photo_capture.c
     ${APP_PAGES_DIR}/shared/photo_guide.c
+    ${APP_PAGES_DIR}/shared/smartcard_page.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/embedded_files.c
     ${APP_PAGES_DIR}/shared/descriptor_loader.c
     ${APP_PAGES_DIR}/shared/kef_decrypt_page.c
@@ -678,5 +683,20 @@ if(NOT APPLE)
         add_test(NAME plate_scan_${panel} COMMAND kern_sim_plate_scan
             ${PLATE_FIXTURES} ${panel_size})
         set_tests_properties(plate_scan_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
+
+    add_executable(kern_sim_smartcard
+        tests/smartcard.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_smartcard PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_smartcard PRIVATE -UNDEBUG)
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME smartcard_${panel} COMMAND kern_sim_smartcard ${panel_size})
+        set_tests_properties(smartcard_${panel} PROPERTIES TIMEOUT 90)
     endforeach()
 endif()

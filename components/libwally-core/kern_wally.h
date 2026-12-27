@@ -39,6 +39,13 @@ int kern_bip39_mnemonic_to_bytes(const struct words *words,
 int kern_bip39_mnemonic_to_seed512(const char *mnemonic, const char *passphrase,
                                    unsigned char *out, size_t len);
 
+/* The x coordinate of a Diffie-Hellman point, unhashed, which is what smart
+ * cards derive their session keys from. Constant time in the private key.
+ * public_key is 33 or 65 bytes long. */
+int kern_ecdh_x(const unsigned char *public_key, size_t public_key_len,
+                const unsigned char *private_key, unsigned char *out,
+                size_t len);
+
 /* A BIP39 seed is PBKDF2-HMAC-SHA512 over 2048 iterations. A registered
  * implementation, returning 0 on success, replaces libwally's own in
  * kern_bip39_mnemonic_to_seed512; NULL restores it. Register before any

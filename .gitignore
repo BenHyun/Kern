@@ -102,3 +102,4 @@ CLAUDE.md
 # Secret-allocation host test objects
 main/core/test/kern_wally.o
 main/core/test/secret_alloc.o
+main/smartcard/test/test_smartcard
