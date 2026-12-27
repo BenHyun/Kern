@@ -2,8 +2,12 @@
  * reader and card of the simulator. */
 #include "ccid_sim.h"
 #include "fake_card.h"
+#include "fake_manager.h"
 #include "smartcard/ccid.h"
+#include "smartcard/des.h"
+#include "smartcard/globalplatform.h"
 #include "smartcard/seedkeeper.h"
+#include "smartcard/seedkeeper_install.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -263,7 +267,107 @@ static void test_absent(void) {
   }
 }
 
+static void test_des(void) {
+  name = "des";
+  const uint8_t key[] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF,
+                         0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10};
+  const uint8_t clear[] = {0x4E, 0x6F, 0x77, 0x20, 0x69, 0x73, 0x20, 0x74};
+  const uint8_t single[] = {0x3F, 0xA4, 0x0E, 0x8A, 0x98, 0x4D, 0x48, 0x15};
+  uint8_t out[DES_BLOCK];
+  des_block(key, true, clear, out);
+  CHECK(!memcmp(out, single, sizeof(out)));
+  des_block(key, false, out, out);
+  CHECK(!memcmp(out, clear, sizeof(out)));
+  des2_encrypt(key, clear, out);
+  uint8_t back[DES_BLOCK];
+  des_block(key, false, out, back);
+  des_block(key + 8, true, back, back);
+  des_block(key, false, back, back);
+  CHECK(!memcmp(back, clear, sizeof(back)));
+}
+
+static void test_install(void) {
+  name = "install";
+  static uint8_t code[20000];
+  for (size_t i = 0; i < sizeof(code); i++)
+    code[i] = (uint8_t)(i * 7 + (i >> 8));
+  gp_package_t package = {.package = (const uint8_t *)"SeedKeeper",
+                          .package_len = 10,
+                          .applet = (const uint8_t *)"SeedKeeper",
+                          .applet_len = 11,
+                          .code = code,
+                          .code_len = sizeof(code)};
+  volatile uint8_t percent;
+  seedkeeper_info_t info;
+  for (uint8_t scp = 2; scp <= 3; scp++) {
+    for (int kind = 0; kind < 3; kind++) {
+      for (int left_over = 0; left_over < 2; left_over++) {
+        fake_card_new(false);
+        fake_manager.scp = scp;
+        fake_manager.left_over = left_over;
+        ccid_sim = (ccid_sim_t){.kind = (ccid_sim_kind_t)kind};
+        CHECK(seedkeeper_open(0, &info) == CARD_NO_APPLET);
+        CHECK(ccid_connect(0) == CARD_OK);
+        CHECK(gp_install(&package, &percent) == CARD_OK && percent == 100);
+        CHECK(fake_manager.code_len == sizeof(code) &&
+              !memcmp(fake_manager.code, code, sizeof(code)));
+        CHECK(fake_manager.applet_len == 11 &&
+              !memcmp(fake_manager.applet, "SeedKeeper", 11));
+        CHECK(fake_manager.authenticated == 1 && !fake_manager.refused);
+        CHECK(seedkeeper_open(0, &info) == CARD_OK && !info.set_up);
+        seedkeeper_close();
+      }
+    }
+    // Lengths around the ends of blocks
+    for (size_t len = 470; len < 482; len++) {
+      fake_card_new(false);
+      fake_manager.scp = scp;
+      package.code_len = len;
+      CHECK(ccid_connect(0) == CARD_OK);
+      CHECK(gp_install(&package, &percent) == CARD_OK);
+      CHECK(fake_manager.code_len == len);
+      seedkeeper_close();
+    }
+    package.code_len = sizeof(code);
+
+    // Not a blank card: its keys are not tried
+    fake_card_new(false);
+    fake_manager.scp = scp;
+    fake_manager.other_keys = true;
+    CHECK(ccid_connect(0) == CARD_OK);
+    CHECK(gp_install(&package, &percent) == CARD_OTHER_KEYS);
+    CHECK(fake_manager.authenticated == 0);
+    seedkeeper_close();
+
+    fake_card_new(false);
+    fake_manager.scp = scp;
+    fake_manager.room = 10000;
+    CHECK(ccid_connect(0) == CARD_OK);
+    CHECK(gp_install(&package, &percent) == CARD_FULL);
+    CHECK(seedkeeper_open(0, &info) == CARD_NO_APPLET);
+    seedkeeper_close();
+  }
+  // Pulled out on the way, then again
+  fake_card_new(false);
+  ccid_sim = (ccid_sim_t){.unplug_after = 40};
+  CHECK(ccid_connect(0) == CARD_OK);
+  CHECK(gp_install(&package, &percent) == CARD_NO_READER);
+  seedkeeper_close();
+  ccid_sim = (ccid_sim_t){0};
+  CHECK(ccid_connect(0) == CARD_OK);
+  CHECK(gp_install(&package, &percent) == CARD_OK);
+  seedkeeper_close();
+
+  // Any other file
+  fake_card_new(false);
+  static uint8_t file[SEEDKEEPER_FILE_SIZE];
+  CHECK(seedkeeper_install(file, sizeof(file), &percent) == CARD_NO_FILE);
+  CHECK(seedkeeper_install(file, 10, &percent) == CARD_NO_FILE);
+}
+
 int main(void) {
+  test_des();
+  test_install();
   test_atr();
   test_descriptors();
   test_use("commands", (ccid_sim_t){.kind = CCID_SIM_COMMANDS});

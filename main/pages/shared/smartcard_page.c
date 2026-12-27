@@ -4,6 +4,7 @@
 #include "../../core/key.h"
 #include "../../smartcard/ccid_link.h"
 #include "../../smartcard/seedkeeper.h"
+#include "../../smartcard/seedkeeper_install.h"
 #include "../../ui/dialog.h"
 #include "../../ui/input_helpers.h"
 #include "../../ui/menu.h"
@@ -12,8 +13,11 @@
 #include "../../utils/session_cleanup.h"
 #include "../../utils/worker_task.h"
 #include "key_confirmation.h"
+#include <sd_card.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define TITLE "Smart Card"
 #define STACK_BYTES 16384
@@ -26,6 +30,7 @@
 typedef enum {
   JOB_NONE,
   JOB_OPEN,
+  JOB_INSTALL,
   JOB_SET_UP,
   JOB_ENTER_PIN,
   JOB_LIST,
@@ -57,11 +62,12 @@ static struct {
   seedkeeper_item_t items[MAX_ITEMS];
   size_t count, others;
   size_t chosen;
+  volatile uint8_t percent;
 
   lv_timer_t *timer;
   uint32_t wait_until;
   bool looking;
-  lv_obj_t *message; // While looking for a card
+  lv_obj_t *message; // While looking for a card or installing
   lv_obj_t *progress;
   ui_menu_t *menu;
   ui_text_input_t input;
@@ -88,8 +94,14 @@ static const char *status_text(card_status_t status) {
   case CARD_MUTE:
     return "The card does not answer. Is it the right way round?";
   case CARD_NO_APPLET:
-    return "This card has no SeedKeeper on it. Install it with a computer "
-           "first.";
+    return "This card has no SeedKeeper on it.";
+  case CARD_OTHER_KEYS:
+    return "This card has keys of its own, so Kern cannot install SeedKeeper. "
+           "Nothing on it was changed.\nDo not try this card again.";
+  case CARD_NO_FILE:
+    return "Put the file " SEEDKEEPER_FILE
+           " on the SD card, and the SD card into Kern.\nIt is "
+           "at " SEEDKEEPER_FILE_URL ".";
   case CARD_LOCKED:
     return "The card is locked after too many wrong PINs.";
   case CARD_NOT_ALLOWED:
@@ -111,10 +123,50 @@ static const char *status_text(card_status_t status) {
 
 // --- Work ----------------------------------------------------------------
 
+// The one file Kern takes, whatever a browser made of its name
+static card_status_t read_applet(uint8_t **file, size_t *len) {
+  char **names = NULL;
+  int count = 0;
+  *file = NULL;
+  if (sd_card_init() != ESP_OK ||
+      sd_card_list_files(SD_CARD_MOUNT_POINT, &names, &count) != ESP_OK)
+    return CARD_NO_FILE;
+  for (int i = 0; i < count && !*file; i++) {
+    char path[300];
+    const char *end = strrchr(names[i], '.');
+    size_t size;
+    int n = snprintf(path, sizeof(path), SD_CARD_MOUNT_POINT "/%s", names[i]);
+    if (!end || strcasecmp(end, ".cap") != 0 || n < 0 ||
+        (size_t)n >= sizeof(path) || sd_card_file_size(path, &size) != ESP_OK ||
+        size != SEEDKEEPER_FILE_SIZE ||
+        sd_card_read_file(path, file, len) != ESP_OK)
+      continue;
+    if (!seedkeeper_is_file(*file, *len)) {
+      free(*file);
+      *file = NULL;
+    }
+  }
+  sd_card_free_file_list(names, count);
+  return *file ? CARD_OK : CARD_NO_FILE;
+}
+
+static card_status_t install(void) {
+  uint8_t *file;
+  size_t len = 0;
+  card_status_t status = read_applet(&file, &len);
+  if (status == CARD_OK)
+    status = seedkeeper_install(file, len, &s.percent);
+  free(file);
+  return status;
+}
+
 static void run_job(void) {
   switch (s.job) {
   case JOB_OPEN:
     s.status = seedkeeper_open(LOOK_MS, &s.info);
+    break;
+  case JOB_INSTALL:
+    s.status = install();
     break;
   case JOB_SET_UP:
     s.status = seedkeeper_set_up(s.pin);
@@ -206,16 +258,61 @@ static lv_obj_t *add_text(const char *text) {
   return label;
 }
 
-static void start_looking(void) {
+static void show_message(const char *text) {
   clear_screen();
   theme_create_page_title(s.screen, TITLE);
-  ui_create_back_button(s.screen, leave_cb);
-  s.message = add_text("Looking for a card reader...");
+  s.message = add_text(text);
   lv_obj_set_style_text_align(s.message, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_font(s.message, theme_font_medium(), 0);
   lv_obj_center(s.message);
+}
+
+static void start_looking(void) {
+  show_message("Looking for a card reader...");
+  ui_create_back_button(s.screen, leave_cb);
   s.looking = true;
   s.wait_until = lv_tick_get();
+}
+
+// --- Blank card ----------------------------------------------------------
+
+static void show_percent(void) {
+  lv_label_set_text_fmt(s.message,
+                        "Installing SeedKeeper... %u%%\n\nDo not take the card "
+                        "out.",
+                        (unsigned)s.percent);
+}
+
+static void install_confirm_cb(bool confirmed, void *user_data) {
+  (void)user_data;
+  if (!confirmed) {
+    leave();
+    return;
+  }
+  s.percent = 0;
+  show_message("");
+  show_percent();
+  start_job(JOB_INSTALL, NULL);
+}
+
+static void ask_install(void) {
+  dialog_show_danger_confirm(
+      "This card has no SeedKeeper on it.\nInstall it from the SD card?\nOnly "
+      "do this with an EMPTY JavaCard. A bank or ID card could be damaged.",
+      install_confirm_cb, NULL, DIALOG_STYLE_OVERLAY);
+}
+
+static void installed(void) {
+  if (s.status == CARD_OK) {
+    start_looking();
+  } else if (s.status == CARD_NO_FILE) {
+    show_failure(s.status);
+  } else {
+    // Not again by itself: a card counts wrong attempts.
+    clear_screen();
+    dialog_show_info(TITLE, status_text(s.status), leave_dialog_cb, NULL,
+                     DIALOG_STYLE_OVERLAY);
+  }
 }
 
 // --- Card without a usable PIN -------------------------------------------
@@ -473,6 +570,11 @@ static void opened(void) {
     ask_erase_card(true);
     return;
   }
+  if (s.status == CARD_NO_APPLET) {
+    s.looking = false;
+    ask_install();
+    return;
+  }
   lv_label_set_text(s.message, status_text(s.status));
   s.wait_until = lv_tick_get() + LOOK_AGAIN_MS;
 }
@@ -549,6 +651,9 @@ static void finish_job(void) {
   case JOB_OPEN:
     opened();
     break;
+  case JOB_INSTALL:
+    installed();
+    break;
   case JOB_SET_UP:
   case JOB_ENTER_PIN:
     pin_entered();
@@ -583,6 +688,8 @@ static void timer_cb(lv_timer_t *timer) {
   if (s.job != JOB_NONE) {
     if (s.job_done)
       finish_job();
+    else if (s.job == JOB_INSTALL)
+      show_percent();
   } else if (s.looking && (int32_t)(lv_tick_get() - s.wait_until) >= 0) {
     start_job(JOB_OPEN, NULL);
   }
@@ -599,8 +706,9 @@ static void show_guide(void) {
   static const char *const lines[] = {
       LV_SYMBOL_USB "  A USB reader for cards with contacts (CCID, ISO 7816). "
                     "Plug it into the USB port that does not power Kern.",
-      LV_SYMBOL_SD_CARD "  A card with SeedKeeper on it. An empty JavaCard "
-                        "needs it installed with a computer once.",
+      LV_SYMBOL_SD_CARD "  A card with SeedKeeper on it, or an empty JavaCard: "
+                        "Kern installs it from the file " SEEDKEEPER_FILE
+                        " on the SD card.",
       LV_SYMBOL_EYE_CLOSE "  A PIN of 4 to 16 characters protects the card. A "
                           "new card gets one here.",
       LV_SYMBOL_WARNING "  Cards can fail and PINs get lost. Keep another "

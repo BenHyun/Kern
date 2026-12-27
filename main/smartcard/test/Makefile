@@ -14,7 +14,8 @@ INCLUDES = -I$(ROOT)/main -I$(SIM)/ccid_sim \
 	-I$(ROOT)/components/libwally-core \
 	-I$(ROOT)/components/secure_memory/include \
 	-I$(SIM)/esp_idf_stubs/include -I$(SIM) -include mbedtls_compat.h
-SRCS = test_smartcard.c ../ccid.c ../seedkeeper.c \
+SRCS = test_smartcard.c ../ccid.c ../seedkeeper.c ../des.c \
+	../globalplatform.c ../seedkeeper_install.c $(SIM)/ccid_sim/fake_manager.c \
 	$(SIM)/ccid_sim/ccid_link_sim.c $(CARD) \
 	../../core/crypto_utils.c ../../core/entropy_pool.c \
 	$(SIM)/esp_idf_stubs/pbkdf2_sim.c $(CORE_TEST)/stubs/esp_hw_stub.c

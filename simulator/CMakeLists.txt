@@ -150,6 +150,9 @@ set(APP_UTIL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/ui/display_cleanup.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/session_cleanup.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/ccid.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/des.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/globalplatform.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/seedkeeper_install.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/seedkeeper.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/secure_memory/secure_memory.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/bip39_filter.c
@@ -255,6 +258,7 @@ set(PLATFORM_SIM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/bsp_sim/pmic_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/ccid_link_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/fake_card.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/fake_manager.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/sd_card_sim/sd_card_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/video_sim/video_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/video_sim/stb_image_impl.c

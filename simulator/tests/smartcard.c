@@ -6,14 +6,24 @@
 #include "pages/shared/smartcard_page.h"
 #include "platform/ccid_sim/ccid_sim.h"
 #include "platform/ccid_sim/fake_card.h"
+#include "platform/ccid_sim/fake_manager.h"
+#include "smartcard/seedkeeper_install.h"
 #include "ui/nav.h"
 #include "utils/session_cleanup.h"
 #include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 
 /* A published BIP39 test vector */
 #define WORDS                                                                  \
   "legal winner thank year wave sausage worth useful legal winner thank "      \
   "yellow"
+
+#define BLANK                                                                  \
+  "This card has no SeedKeeper on it.\nInstall it from the SD card?\nOnly do " \
+  "this with an EMPTY JavaCard. A bank or ID card could be damaged."
+
+void sim_sdcard_set_data_dir(const char *dir);
 
 static char selected[256];
 static bool left;
@@ -63,6 +73,78 @@ static void trash(void) {
   run_timers(50);
 }
 
+/* The applet is not part of Kern. With its file in KERN_SEEDKEEPER_CAP, the
+ * test installs it; without, only what comes before is looked at. */
+static void install_applet(const char *cap) {
+  char dir[] = "/tmp/kern_sd_XXXXXX", path[64];
+  assert(mkdtemp(dir));
+  sim_sdcard_set_data_dir(dir);
+  wait_for(BLANK);
+  SHOT("blank");
+  click("Yes");
+  wait_ok("Put the file " SEEDKEEPER_FILE
+          " on the SD card, and the SD card into Kern.\nIt is "
+          "at " SEEDKEEPER_FILE_URL ".");
+  wait_for(BLANK);
+
+  /* As long as the real one, but another */
+  snprintf(path, sizeof(path), "%s/other.cap", dir);
+  FILE *f = fopen(path, "wb");
+  assert(f && !fseek(f, SEEDKEEPER_FILE_SIZE - 1, SEEK_SET));
+  assert(fputc(0, f) == 0 && !fclose(f));
+  click("Yes");
+  wait_for("OK");
+  SHOT("no_file");
+  click("OK");
+  wait_for(BLANK);
+
+  if (cap) {
+    static uint8_t data[SEEDKEEPER_FILE_SIZE];
+    FILE *in = fopen(cap, "rb");
+    assert(in && fread(data, 1, sizeof(data), in) == sizeof(data));
+    fclose(in);
+    snprintf(path, sizeof(path), "%s/SeedKeeper-v0.2-0.1 (1).CAP", dir);
+    f = fopen(path, "wb");
+    assert(f && fwrite(data, 1, sizeof(data), f) == sizeof(data));
+    fclose(f);
+
+    /* Its keys are not the usual ones: no second time */
+    fake_manager.other_keys = true;
+    click("Yes");
+    wait_for("This card has keys of its own, so Kern cannot install "
+             "SeedKeeper. Nothing on it was changed.\nDo not try this card "
+             "again.");
+    SHOT("other_keys");
+    left = false;
+    click("OK");
+    assert(left && !fake_manager.authenticated);
+    fake_manager.other_keys = false;
+    smartcard_page_create_for_backup(lv_screen_active(), returned);
+    pass_text_guide();
+    wait_for(BLANK);
+    click("Yes");
+    run_timers(100);
+    SHOT("installing");
+    unlink(path);
+  } else {
+    left = false;
+    click("No");
+    assert(left);
+    fake_card_new(true);
+    smartcard_page_create_for_backup(lv_screen_active(), returned);
+    pass_text_guide();
+  }
+  snprintf(path, sizeof(path), "%s/other.cap", dir);
+  unlink(path);
+  static const char *const made[] = {"/kern/descriptors", "/kern/mnemonics",
+                                     "/kern", ""};
+  for (size_t i = 0; i < sizeof(made) / sizeof(made[0]); i++) {
+    snprintf(path, sizeof(path), "%s%s", dir, made[i]);
+    rmdir(path);
+  }
+  sim_sdcard_set_data_dir(NULL);
+}
+
 int main(int argc, char *argv[]) {
   assert(argc == 3);
   drive_init(atoi(argv[1]), atoi(argv[2]));
@@ -88,13 +170,7 @@ int main(int argc, char *argv[]) {
   wait_for("Reader found. Put the card in.");
   fake_card_new(false);
   ccid_sim.empty = false;
-  wait_for("This card has no SeedKeeper on it. Install it with a computer "
-           "first.");
-  SHOT("no_applet");
-  ccid_sim.empty = true;
-  wait_for("Reader found. Put the card in.");
-  fake_card_new(true);
-  ccid_sim.empty = false;
+  install_applet(getenv("KERN_SEEDKEEPER_CAP"));
 
   wait_ok("This card is new. Choose a PIN for it.\nAfter 5 wrong PINs in a "
           "row, the card locks.");

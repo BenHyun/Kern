@@ -2,6 +2,7 @@
 
 #include "fake_card.h"
 #include "core/crypto_utils.h"
+#include "fake_manager.h"
 #include <kern_wally.h>
 #include <string.h>
 #include <wally_core.h>
@@ -38,11 +39,13 @@ static struct {
 void fake_card_new(bool applet) {
   memset(&c, 0, sizeof(c));
   c.blank = !applet;
+  fake_manager_new();
 }
 
 void fake_card_power_on(void) {
   c.selected = c.channel = c.verified = false;
   c.open = NULL;
+  fake_manager_power_on();
 }
 
 static size_t word(uint8_t *out, size_t at, uint16_t sw) {
@@ -303,11 +306,15 @@ size_t fake_card_command(const uint8_t *in, size_t len,
   if (5 + n > len && len > 5)
     return word(out, 0, 0x6700);
   if (in[0] == 0x00 && in[1] == 0xA4) {
+    if (!n)
+      return fake_manager_command(in, len, out);
+    if (c.blank && fake_manager.applet_len)
+      c.blank = false; // Installed since
     c.selected = !c.blank && n == 10 && memcmp(in + 5, "SeedKeeper", 10) == 0;
     return word(out, 0, c.selected ? 0x9000 : 0x6A82);
   }
   if (!c.selected)
-    return word(out, 0, 0x6E00);
+    return fake_manager_command(in, len, out);
   if (in[0] != 0xB0)
     return word(out, 0, 0x6E00);
   switch (in[1]) {
