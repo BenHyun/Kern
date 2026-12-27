@@ -83,6 +83,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, th
 18. **Install with the card seller's keys** ([`2f7c701`](https://github.com/BenHyun/Kern/commit/2f7c701fe0ae142e2e1628caf4c52f8746ff1b0e), on the `Guition_7_SmartCard` branch)<br>
    Some blank cards come with keys of their own. Kern takes them from a file named `card-keys.txt` on the SD card, with one line for the ENC key and one for the MAC key. Without the file, it uses the publicly known keys. Not tested with a real card yet.<br>
    Main files: `main/smartcard/card_keys.c`, `main/smartcard/globalplatform.c`
+19. **Show the keys before installing** ([`86ee6d3`](https://github.com/BenHyun/Kern/commit/86ee6d360b4a80ef2d2112d25245326813e3db6a), on the `Guition_7_SmartCard` branch)<br>
+   Before SeedKeeper is installed, Kern shows the keys it is about to use, so that they can be compared with the seller's message.<br>
+   Main file: `main/pages/shared/smartcard_page.c`
 
 ---
 
