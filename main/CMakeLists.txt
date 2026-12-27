@@ -22,6 +22,14 @@ idf_component_register(
                   bus_timeout spi_flash
 )
 
+# A crash must never print or store RAM: it can hold seed or signing buffers.
+# Checked here so that no board, overlay or old local sdkconfig can bring it back.
+if(NOT CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT OR CONFIG_ESP_COREDUMP_ENABLE)
+    message(FATAL_ERROR
+        "Crash output is on. Set CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT=y and "
+        "CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y, or delete the old sdkconfig.")
+endif()
+
 # Ignoring a warn_unused_result return is a build error, not a warning. The
 # k_quirc and cUR entry points carry the attribute and report failure that way
 # and nothing else.
