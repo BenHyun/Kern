@@ -80,6 +80,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, th
 17. **Install SeedKeeper on a blank card without a computer** ([`fca9b70`](https://github.com/BenHyun/Kern/commit/fca9b705546c2aa2313c9decd3530a293e9bae33), on the `Guition_7_SmartCard` branch)<br>
    When the card in the reader is blank, Kern offers to install SeedKeeper from its published file, `SeedKeeper-v0.2-0.1.cap`, on the SD card. It takes no other file. A card with other keys than the usual ones is left alone, because repeated wrong attempts can destroy a card. The result was compared with the installer used on computers (GlobalPlatformPro) on a simulated card. Not tested with a real card yet.<br>
    Main files: `main/smartcard/globalplatform.c`, `main/smartcard/seedkeeper_install.c`, `main/pages/shared/smartcard_page.c`
+18. **Install with the card seller's keys** ([`2f7c701`](https://github.com/BenHyun/Kern/commit/2f7c701fe0ae142e2e1628caf4c52f8746ff1b0e), on the `Guition_7_SmartCard` branch)<br>
+   Some blank cards come with keys of their own. Kern takes them from a file named `card-keys.txt` on the SD card, with one line for the ENC key and one for the MAC key. Without the file, it uses the publicly known keys. Not tested with a real card yet.<br>
+   Main files: `main/smartcard/card_keys.c`, `main/smartcard/globalplatform.c`
 
 ---
 
