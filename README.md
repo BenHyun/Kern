@@ -21,6 +21,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 | Guide pages before the camera | On the board |
 | One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
 | Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
+| Calculator cover ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only in the simulator and automatic tests |
 
 Ready-built firmware of every version, with its commit, build time and description, is on the [`firmware`](https://github.com/BenHyun/Kern/tree/firmware) branch.
 
@@ -28,7 +29,7 @@ Ready-built firmware of every version, with its commit, build time and descripti
 
 ### Commit by commit
 
-Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, the later ones from 2026-12-27.
+Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15 to 19 from 2026-12-27, the later ones from 2026-12-28.
 
 1. **Read 50 dice from one photo to make a mnemonic** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
    Adds a camera button to the dice page. It reads only the top faces of dice that lie scattered or touch each other, and leaves out the dots on their sides. The numbers are shown on the photo, where each one can be corrected, removed or added; uncertain dice are orange. Rolls are used in the order they lie, never sorted by value, which would lose entropy.<br>
@@ -86,6 +87,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, th
 19. **Show the keys before installing** ([`86ee6d3`](https://github.com/BenHyun/Kern/commit/86ee6d360b4a80ef2d2112d25245326813e3db6a), on the `Guition_7_SmartCard` branch)<br>
    Before SeedKeeper is installed, Kern shows the keys it is about to use, so that they can be compared with the seller's message.<br>
    Main file: `main/pages/shared/smartcard_page.c`
+20. **Hide the device behind a calculator** ([`89b3301`](https://github.com/BenHyun/Kern/commit/89b3301c848e25da6d1de80ddf3ad3a3e06bcd85), on the `Guition_7_SmartCard` branch)<br>
+    Off by default (Settings > Security > Calculator Cover). A working calculator takes the place of the logo at start, the screensaver and the lock face. A code of 4 to 9 digits chosen by the owner, followed by `=`, opens the device, to its PIN if one is set. It only hides the device; the PIN protects it.<br>
+    Main files: `main/pages/cover.c`, `main/pages/login/cover_settings.c`, `main/utils/calc.c`, `main/pages/session_lock.c`
 
 ---
 
