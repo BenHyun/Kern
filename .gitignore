@@ -77,6 +77,7 @@ main/pages/bip_flow/test/test_bip_flow_register
 main/pages/bip_flow/test/test_bip_flow_header
 main/pages/bip_flow/test/test_bip388
 main/pages/bip_flow/test/test_liana
+main/utils/test/test_calc
 main/utils/test/test_dice_detect
 main/utils/test/test_seed_plate
 main/utils/test/stb_image.o

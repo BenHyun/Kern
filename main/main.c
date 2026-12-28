@@ -6,6 +6,7 @@
 #include "core/pbkdf2.h"
 #include "core/pin.h"
 #include "core/settings.h"
+#include "pages/cover.h"
 #include "pages/session_lock.h"
 #include "ui/assets/kern_logo_lvgl.h"
 #include "ui/entropy_input.h"
@@ -95,14 +96,17 @@ void app_main(void) {
   // Now turn on backlight
   bsp_display_brightness_set(settings_get_brightness());
 
-  // Show animated logo splash screen
-  kern_logo_animated(screen);
+  // Show animated logo splash screen, unless the owner covers the device up
+  bool covered = cover_is_enabled();
+  if (!covered)
+    kern_logo_animated(screen);
 
   // Unlock display to allow LVGL to render the splash screen
   bsp_display_unlock();
 
   // Wait for a few seconds to show the splash
-  vTaskDelay(pdMS_TO_TICKS(3000));
+  if (!covered)
+    vTaskDelay(pdMS_TO_TICKS(3000));
 
   // Initialize other libraries while displaying the splash screen
   if (!crypto_init()) {

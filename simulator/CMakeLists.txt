@@ -124,6 +124,9 @@ set(SIM_SOURCES
     ${APP_UI_DIR}/theme_widgets.c
     ${APP_UI_DIR}/assets/kern_logo_lvgl.c
     ${APP_UI_DIR}/assets/kern_logo_font.c
+    ${APP_UI_DIR}/assets/calc_font_26.c
+    ${APP_UI_DIR}/assets/calc_font_40.c
+    ${APP_UI_DIR}/assets/calc_font_64.c
     ${APP_UI_DIR}/assets/icons_16.c
     ${APP_UI_DIR}/assets/icons_22.c
     ${APP_UI_DIR}/assets/icons_24.c
@@ -157,6 +160,7 @@ set(APP_UTIL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/seedkeeper.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/secure_memory/secure_memory.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/bip39_filter.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/calc.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/camera_pipeline.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/blob_grid.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/dice_detect.c
@@ -308,6 +312,7 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/login/login_scan.c
     ${APP_PAGES_DIR}/login/login_settings.c
     ${APP_PAGES_DIR}/login/security_settings.c
+    ${APP_PAGES_DIR}/login/cover_settings.c
     ${APP_PAGES_DIR}/login/secure_boot_page.c
     ${APP_PAGES_DIR}/login/about.c
     # Load mnemonic
@@ -362,6 +367,7 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/disclaimer.c
     ${APP_PAGES_DIR}/load_descriptor_storage.c
     ${APP_PAGES_DIR}/passphrase.c
+    ${APP_PAGES_DIR}/cover.c
     ${APP_PAGES_DIR}/screensaver.c
     ${APP_PAGES_DIR}/session_lock.c
     ${APP_PAGES_DIR}/store_descriptor.c
@@ -688,6 +694,22 @@ if(NOT APPLE)
         add_test(NAME plate_scan_${panel} COMMAND kern_sim_plate_scan
             ${PLATE_FIXTURES} ${panel_size})
         set_tests_properties(plate_scan_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
+
+    add_executable(kern_sim_cover
+        tests/cover.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_cover PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_cover PRIVATE -UNDEBUG)
+    # A small, a tall, a square and a landscape panel
+    foreach(panel 320x480 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME cover_${panel} COMMAND kern_sim_cover ${panel_size})
+        set_tests_properties(cover_${panel} PROPERTIES TIMEOUT 60)
     endforeach()
 
     add_executable(kern_sim_smartcard

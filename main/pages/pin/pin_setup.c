@@ -2,6 +2,7 @@
 
 #include "../../core/nvs_secure.h"
 #include "../../core/pin.h"
+#include "../../core/settings.h"
 #include "../../ui/dialog.h"
 #include "../../ui/input_helpers.h"
 #include "../../ui/theme_widgets.h"
@@ -299,7 +300,12 @@ static void nvs_enc_confirm_result(bool confirmed, void *user_data) {
 
   lv_obj_t *progress = dialog_show_progress(
       "Provisioning", "Encrypting storage...", DIALOG_STYLE_OVERLAY);
+  // Provisioning clears the settings. The cover has to outlive that: it would
+  // otherwise be gone without a word at the next start.
+  uint32_t cover_code = settings_get_cover_code();
   esp_err_t err = nvs_secure_provision();
+  if (err == ESP_OK && cover_code)
+    err = settings_set_cover_code(cover_code);
   ui_delete_obj(&progress);
 
   if (err != ESP_OK) {

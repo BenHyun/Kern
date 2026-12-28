@@ -25,6 +25,9 @@
 #define SCREENSAVER_TIMEOUT_DEFAULT_SEC 120
 #define SESSION_TIMEOUT_DEFAULT_SEC 300
 #define SETTINGS_VERSION_MAX 32
+/* A number typed on the calculator, where a leading 0 disappears. */
+#define COVER_CODE_MIN 1000
+#define COVER_CODE_MAX 999999999
 
 KERN_WARN_UNUSED_RESULT esp_err_t settings_init(void);
 
@@ -63,6 +66,9 @@ KERN_WARN_UNUSED_RESULT uint16_t settings_get_screensaver_timeout(void);
 esp_err_t settings_set_screensaver_timeout(uint16_t sec);
 KERN_WARN_UNUSED_RESULT uint16_t settings_get_session_timeout(void);
 esp_err_t settings_set_session_timeout(uint16_t sec);
+/* Code that opens the calculator cover (pages/cover.h), 0 for no cover. */
+KERN_WARN_UNUSED_RESULT uint32_t settings_get_cover_code(void);
+KERN_WARN_UNUSED_RESULT esp_err_t settings_set_cover_code(uint32_t code);
 KERN_WARN_UNUSED_RESULT bool
 settings_disclaimer_acknowledged(const char *version);
 esp_err_t settings_acknowledge_disclaimer(const char *version);

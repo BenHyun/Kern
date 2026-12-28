@@ -19,7 +19,7 @@ void session_lock_now(void);
 void session_lock_dismiss(void);
 
 /* Show the boot gate on `screen`: PIN unlock page if a PIN is configured,
- * otherwise the login page. */
+ * otherwise the login page. The calculator cover comes first if it is on. */
 void session_lock_boot_gate(lv_obj_t *screen);
 
 /* Re-sync session/screensaver timeouts from settings. Call after NVS content
