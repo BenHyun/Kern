@@ -69,6 +69,19 @@ static void kern_cb(void) {
     chosen_cb();
 }
 
+static void switch_confirmed(bool confirmed, void *user_data) {
+  (void)user_data;
+  if (confirmed)
+    goldfish_cb();
+}
+
+void firmware_choice_switch(void) {
+  dialog_show_confirm("Switch to Goldfish?\n\nThe device restarts.",
+                      switch_confirmed, NULL, DIALOG_STYLE_OVERLAY);
+}
+
+void firmware_choice_cancel(void) { stop_poll(); }
+
 static void choice_destroy(void) {
   stop_poll();
   if (s.menu)

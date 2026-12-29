@@ -35,7 +35,7 @@ int main(int argc, char **argv) {
   /* On its own, Kern starts as ever. */
   session_lock_boot_gate(lv_screen_active());
   wait_for("Load Mnemonic");
-  assert(!label("Choose"));
+  assert(!label("Choose") && !label("Switch to Goldfish"));
 
   sim_goldfish_installed = true;
   lock();
@@ -87,6 +87,33 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 1000 && !sim_goldfish_starts; i++)
     run_timers(10);
   assert(sim_goldfish_starts == 1);
+
+  /* From Kern's first menu, after asking. */
+  lock();
+  session_lock_dismiss();
+  wait_for("Choose");
+  click("Kern");
+  wait_for("Switch to Goldfish");
+  SHOT("menu");
+  click("Switch to Goldfish");
+  SHOT("ask");
+  click("No");
+  run_timers(300);
+  assert(sim_goldfish_starts == 1);
+  click("Switch to Goldfish");
+  click("Yes");
+  lock(); /* gives it up */
+  run_timers(300);
+  assert(sim_goldfish_starts == 1);
+  session_lock_dismiss();
+  wait_for("Choose");
+  click("Kern");
+  wait_for("Switch to Goldfish");
+  click("Switch to Goldfish");
+  click("Yes");
+  for (int i = 0; i < 1000 && sim_goldfish_starts < 2; i++)
+    run_timers(10);
+  assert(sim_goldfish_starts == 2);
   puts("ok");
   return 0;
 }
