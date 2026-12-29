@@ -2,7 +2,7 @@
 
 Firmware built from this fork of Kern, newest first. The source is on [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7), or for the newest on [`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard), and [the main page](https://github.com/BenHyun/Kern#what-this-fork-adds) explains every commit.
 
-**Newest: [kern-guition_7_v3-91a9fce.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1317_91a9fce/kern-guition_7_v3-91a9fce.zip)**, built 2026-12-29 13:17 KST from [`91a9fce`](https://github.com/BenHyun/Kern/commit/91a9fce217d85d789c252bc2b0d5e75765886dbe)
+**Newest: [kern-guition_7_v3-664bbeb.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1631_664bbeb/kern-guition_7_v3-664bbeb.zip)**, built 2026-12-29 16:31 KST from [`664bbeb`](https://github.com/BenHyun/Kern/commit/664bbeb8a1dff9b6bfcbd5724086d1de43be765f)
 
 > This is test firmware, not signed with the official release keys. All of it is based on Kern 0.0.23. Do not use it for wallets that hold real funds.
 
@@ -26,6 +26,17 @@ Firmware built from this fork of Kern, newest first. The source is on [`Guition_
 The part after the board name is the commit, so files of different builds cannot be mixed up. `SHA256SUMS` lists the checksum of every ZIP. The ZIPs hold what is needed for flashing. The debug files (`.elf`, `.map`) were left out to keep this branch small.
 
 ## Builds
+
+### Same features as `91a9fce`
+
+- **Commit**: [`664bbeb`](https://github.com/BenHyun/Kern/commit/664bbeb8a1dff9b6bfcbd5724086d1de43be765f) on `Guition_7_Dual`
+- **What it contains**: Kern alone, from the source that can also be built to share the board with Goldfish. Nothing differs from `91a9fce` in use. Has everything from the builds below.
+- **Checked**: works on the 7-inch board. The smart card is not tried with a real card yet
+- **Build log**: [run 52472643560](https://github.com/BenHyun/Kern/actions/runs/52472643560), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-29 16:31 | 1.8 MB | [kern-guition_7_v3-664bbeb.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1631_664bbeb/kern-guition_7_v3-664bbeb.zip) |
 
 ### QR codes punched as dents in metal
 
