@@ -17,7 +17,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 |---|---|
 | 7-inch board: screen, touch, QR scanning | On the board |
 | Reading 50 dice from one photo | On the board |
-| Reading blank plates with the camera | On the board with example pictures; a really punched plate is read since commit 21; scratched plates and correcting the photo (commit 22) are not confirmed on the board yet |
+| Reading blank plates with the camera | On the board with example pictures; a really punched plate is read since commit 21; scratched ones since commit 22, unless the shadows are strong |
 | Guide pages before the camera | On the board |
 | One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
 | Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
@@ -95,8 +95,16 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
     Main file: `main/utils/seed_plate.c`
 
 22. **Read scratched blank plates and correct the dots on the photo** ([`f6ecff1`](https://github.com/BenHyun/Kern/commit/f6ecff1d00938d67db32df8e395047a71af9b78e), on the `Guition_7_SmartCard` branch)<br>
-    Scratches stand out from the plate as punched dents do. Every place is now also compared with what the guide dots of the same photo look like, which scratches do not. The **Photo** button shows the photo straightened, with a green ring around each dot read, orange where Kern is not sure and red where a guide dot is missing. A tap adds or removes a dot. When no plate is found, four rings are dragged to its corners on the photo and it is read from there. Not confirmed on the board yet.<br>
+    Scratches stand out from the plate as punched dents do. Every place is now also compared with what the guide dots of the same photo look like, which scratches do not. The **Photo** button shows the photo straightened, with a green ring around each dot read, orange where Kern is not sure and red where a guide dot is missing. A tap adds or removes a dot. When no plate is found, four rings are dragged to its corners on the photo and it is read from there. Confirmed on the board, unless the shadows are strong.<br>
     Main files: `main/utils/seed_plate.c`, `main/pages/load_mnemonic/plate_photo.c`, `main/pages/load_mnemonic/plate_scan.c`
+
+23. **Template for punching a blank plate** ([`61498aa`](https://github.com/BenHyun/Kern/commit/61498aa31306109058d4256748161258102fb74a))<br>
+    [A PDF to print](https://github.com/BenHyun/Kern/raw/Guition_7/docs/blank-plate-template.pdf) with six grids of 50x50 mm to cut out and stick on a plate, so that every punch lands in its square. The second page explains how to use them, in Korean.<br>
+    Main file: `docs/blank-plate-template.pdf`
+
+24. **Show where to get the template** ([`1e3008b`](https://github.com/BenHyun/Kern/commit/1e3008b88ce36911d431caad03a97c7e5fd7841f), on the `Guition_7_SmartCard` branch)<br>
+    The two **Blank Plate** pages have a **Get template** button that shows the address of the PDF, also as a QR code, and how to print it at its real size. Not confirmed on the board yet.<br>
+    Main file: `main/pages/shared/plate_template.c`
 
 ---
 
