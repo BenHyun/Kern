@@ -17,7 +17,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 |---|---|
 | 7-inch board: screen, touch, QR scanning | On the board |
 | Reading 50 dice from one photo | On the board |
-| Reading blank plates with the camera | On the board with example pictures; a really punched plate was not read before commit 21, which is not confirmed on the board yet |
+| Reading blank plates with the camera | On the board with example pictures; a really punched plate is read since commit 21; scratched plates and correcting the photo (commit 22) are not confirmed on the board yet |
 | Guide pages before the camera | On the board |
 | One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
 | Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
@@ -93,6 +93,10 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 21. **Read really punched blank plates in dull or blurred photos** ([`6605435`](https://github.com/BenHyun/Kern/commit/66054354294a39c5fc3fcbc2ab2f288fae9ff359), on the `Guition_7_SmartCard` branch)<br>
     Punched dents are dark on one side and shining on the other, so they were lost as soon as a photo was a little blurred or dull, or the plate small in it. Kern now looks for whatever stands out from the plate around it, at four sizes, and leaves out scratches and edges. Squares where the sizes disagree are shown as uncertain. Not confirmed on the board yet.<br>
     Main file: `main/utils/seed_plate.c`
+
+22. **Read scratched blank plates and correct the dots on the photo** ([`f6ecff1`](https://github.com/BenHyun/Kern/commit/f6ecff1d00938d67db32df8e395047a71af9b78e), on the `Guition_7_SmartCard` branch)<br>
+    Scratches stand out from the plate as punched dents do. Every place is now also compared with what the guide dots of the same photo look like, which scratches do not. The **Photo** button shows the photo straightened, with a green ring around each dot read, orange where Kern is not sure and red where a guide dot is missing. A tap adds or removes a dot. When no plate is found, four rings are dragged to its corners on the photo and it is read from there. Not confirmed on the board yet.<br>
+    Main files: `main/utils/seed_plate.c`, `main/pages/load_mnemonic/plate_photo.c`, `main/pages/load_mnemonic/plate_scan.c`
 
 ---
 
