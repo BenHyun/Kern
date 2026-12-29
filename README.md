@@ -17,7 +17,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 |---|---|
 | 7-inch board: screen, touch, QR scanning | On the board |
 | Reading 50 dice from one photo | On the board |
-| Reading blank plates with the camera | On the board |
+| Reading blank plates with the camera | On the board with example pictures; a really punched plate was not read before commit 21, which is not confirmed on the board yet |
 | Guide pages before the camera | On the board |
 | One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
 | Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
@@ -90,6 +90,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 20. **Hide the device behind a calculator** ([`89b3301`](https://github.com/BenHyun/Kern/commit/89b3301c848e25da6d1de80ddf3ad3a3e06bcd85), on the `Guition_7_SmartCard` branch)<br>
     Off by default (Settings > Security > Calculator Cover). A working calculator takes the place of the logo at start, the screensaver and the lock face. A code of 4 to 9 digits chosen by the owner, followed by `=`, opens the device, to its PIN if one is set. It only hides the device; the PIN protects it.<br>
     Main files: `main/pages/cover.c`, `main/pages/login/cover_settings.c`, `main/utils/calc.c`, `main/pages/session_lock.c`
+21. **Read really punched blank plates in dull or blurred photos** ([`6605435`](https://github.com/BenHyun/Kern/commit/66054354294a39c5fc3fcbc2ab2f288fae9ff359), on the `Guition_7_SmartCard` branch)<br>
+    Punched dents are dark on one side and shining on the other, so they were lost as soon as a photo was a little blurred or dull, or the plate small in it. Kern now looks for whatever stands out from the plate around it, at four sizes, and leaves out scratches and edges. Squares where the sizes disagree are shown as uncertain. Not confirmed on the board yet.<br>
+    Main file: `main/utils/seed_plate.c`
 
 ---
 
