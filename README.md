@@ -125,6 +125,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 29. **Offer Goldfish on the first menu too** ([`0c12a3a`](https://github.com/BenHyun/Kern/commit/0c12a3add52be0338774305636561f68e4ad4804), on the `Guition_7_SmartCard` branch)<br>
     Adds **Switch to Goldfish** to Kern's first menu, the counterpart of **Switch to Kern** in Goldfish. It asks, then restarts. Neither is shown in the builds that have only one of the two.<br>
     Main files: `main/pages/login/login.c`, `main/pages/firmware_choice.c`
+30. **Check on a PC whether an erased seed is gone** ([`0dced78`](https://github.com/BenHyun/Kern/commit/0dced788a94095e2bd6f900be88cf5e64e2f92e9), on the `Guition_7_SmartCard` branch)<br>
+    A Windows program that makes a random test seed, and looks for it in the RAM of the running board before and after erasing. Works with Kern and Goldfish; the firmware is the same. Tested with made-up memory, not yet with a board.<br>
+    Main files: `tools/seed_check/`, `.github/workflows/seed-check.yml`
 
 ---
 
