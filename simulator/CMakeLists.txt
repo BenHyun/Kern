@@ -350,7 +350,6 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/shared/address_checker.c
     ${APP_PAGES_DIR}/shared/photo_capture.c
     ${APP_PAGES_DIR}/shared/photo_guide.c
-    ${APP_PAGES_DIR}/shared/plate_template.c
     ${APP_PAGES_DIR}/shared/smartcard_page.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/embedded_files.c
     ${APP_PAGES_DIR}/shared/descriptor_loader.c
