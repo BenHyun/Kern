@@ -1,0 +1,2 @@
+# One app where Kern has its own. Kern's saved data (0x11000, 0xC20000) isn't touched.
+factory,   app,  factory, 0x20000,  0x200000

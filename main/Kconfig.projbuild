@@ -1,0 +1,3 @@
+config KBD_OLD_PANEL
+    bool "The older of the two panels Guition fits"
+    default n

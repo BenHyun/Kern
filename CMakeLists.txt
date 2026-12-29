@@ -1,0 +1,10 @@
+# The Guition JC1060P470C_I_W_Y (ESP32-P4, 7" 1024x600) as a USB keyboard.
+cmake_minimum_required(VERSION 3.22)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+idf_build_set_property(MINIMAL_BUILD ON)
+project(usbkbd)
+foreach(name lvgl__lvgl lvgl)
+    if(TARGET __idf_${name})
+        target_include_directories(__idf_${name} PUBLIC "${CMAKE_CURRENT_LIST_DIR}/main")
+    endif()
+endforeach()
