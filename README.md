@@ -103,8 +103,12 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
     Main file: `docs/blank-plate-template.pdf`
 
 24. **Show where to get the template** ([`1e3008b`](https://github.com/BenHyun/Kern/commit/1e3008b88ce36911d431caad03a97c7e5fd7841f), on the `Guition_7_SmartCard` branch)<br>
-    The two **Blank Plate** pages have a **Get template** button that shows the address of the PDF, also as a QR code, and how to print it at its real size. Not confirmed on the board yet.<br>
+    The two **Blank Plate** pages have a **Get template** button that shows the address of the PDF, also as a QR code, and how to print it at its real size. Worked on the board, and removed again in commit 25.<br>
     Main file: `main/pages/shared/plate_template.c`
+
+25. **Remove the template button** ([`f120a93`](https://github.com/BenHyun/Kern/commit/f120a93c234ef9661a84115eb60efbbcf2a9d2dd), on the `Guition_7_SmartCard` branch)<br>
+    Takes the **Get template** button of commit 24 out again to keep the two pages simple. The PDF of commit 23 stays where it is.<br>
+    Main files: `main/pages/shared/photo_guide.c`, `main/pages/home/backup/mnemonic_plate.c`
 
 ---
 
