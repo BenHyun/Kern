@@ -16,7 +16,8 @@ URL = f"https://github.com/{REPO}"
 KST = timezone(timedelta(hours=9))
 DEBUG_FILES = (".elf", ".map")
 # Artifact names of the workflow that is started by hand.
-BY_HAND = {"kern-guition-7": "guition_7_v3"}
+BY_HAND = {"kern-guition-7": "guition_7_v3",
+           "kern-goldfish-guition-7": "guition_7_v3-with-goldfish"}
 
 
 def api(path):

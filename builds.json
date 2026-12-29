@@ -1,6 +1,15 @@
 {
  "builds": [
   {
+   "run": 52476038383,
+   "commit": "0c12a3add52be0338774305636561f68e4ad4804",
+   "branch": "Guition_7_SmartCard",
+   "folder": "2026-12-29_1655_0c12a3a",
+   "title": "Kern and Goldfish on one board",
+   "description": "both in one ZIP: Kern starts first and asks which of the two to use. Each has a menu entry that switches to the other. With [Goldfish 89ce354](https://github.com/BenHyun/goldfish/commit/89ce35420f8360f7b7cb93f8b744d7fd1199b32a). Kern has everything from the builds below.",
+   "checked": "starting both and switching between them works on the 7-inch board. The smart card is not tried with a real card yet"
+  },
+  {
    "run": 52472643560,
    "commit": "664bbeb8a1dff9b6bfcbd5724086d1de43be765f",
    "branch": "Guition_7_Dual",
