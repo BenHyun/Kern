@@ -1,0 +1,173 @@
+name: Build firmware (Guition 7")
+run-name: ${{ inputs.what }}
+
+# Started by hand: Actions, this workflow, Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to build
+        type: choice
+        default: Kern + Goldfish in one ZIP
+        options:
+          - Kern + Goldfish in one ZIP
+          - Kern only
+          - Goldfish only
+          - "Part for one ZIP: Kern"
+          - "Part for one ZIP: Goldfish"
+          - Join the two latest parts
+      kern_ref:
+        description: Kern branch or commit
+        default: Guition_7_Dual
+      goldfish_ref:
+        description: Goldfish branch or commit
+        default: claude/project-thread-aui7c2
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  kern:
+    name: Kern
+    if: >-
+      contains(fromJSON('["Kern + Goldfish in one ZIP", "Kern only", "Part for one ZIP: Kern"]'), inputs.what)
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1.1@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.kern_ref }}
+          submodules: recursive
+      - name: Build
+        env:
+          DEFAULTS: sdkconfig.defaults;sdkconfig.defaults.guition_7;sdkconfig.rev3${{ inputs.what != 'Kern only' && ';sdkconfig.dual' || '' }}
+        run: |
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh"
+          idf.py -B build -D SDKCONFIG=build/sdkconfig -D "SDKCONFIG_DEFAULTS=$DEFAULTS" build
+          echo "Kern: $(git log -1 --format='%h %s')" >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect the firmware
+        if: inputs.what == 'Kern only'
+        run: |
+          mkdir out
+          cp build/bootloader/bootloader.bin build/partition_table/partition-table.bin build/ota_data_initial.bin \
+             build/kern.bin build/flash_args build/flasher_args.json out/
+          sed -i 's#bootloader/bootloader.bin#bootloader.bin#; s#partition_table/partition-table.bin#partition-table.bin#' \
+              out/flash_args out/flasher_args.json
+          echo "Install the ZIP **kern-guition-7** below." >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect the part
+        if: inputs.what != 'Kern only'
+        run: scripts/bundle_dual.sh part build out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.what == 'Kern only' && 'kern-guition-7' || 'part-kern' }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+
+  goldfish:
+    name: Goldfish
+    if: >-
+      contains(fromJSON('["Kern + Goldfish in one ZIP", "Goldfish only", "Part for one ZIP: Goldfish"]'), inputs.what)
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1.1@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
+    defaults:
+      run:
+        shell: bash
+        working-directory: firmware/esp32p4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/goldfish
+          ref: ${{ inputs.goldfish_ref }}
+          submodules: recursive
+      - name: Build
+        env:
+          DEFAULTS: sdkconfig.defaults${{ inputs.what != 'Goldfish only' && ';sdkconfig.dual' || '' }}
+        run: |
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh"
+          idf.py -B build -D SDKCONFIG=build/sdkconfig -D "SDKCONFIG_DEFAULTS=$DEFAULTS" build
+          echo "Goldfish: $(git log -1 --format='%h %s')" >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect the firmware
+        if: inputs.what == 'Goldfish only'
+        run: |
+          ./bundle.sh build out
+          echo "Install the ZIP **goldfish-guition-7** below." >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect the part
+        if: inputs.what != 'Goldfish only'
+        run: |
+          grep -q '^CONFIG_GOLDFISH_DUAL_BOOT=y' build/sdkconfig
+          mkdir out && cp build/goldfish.bin out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.what == 'Goldfish only' && 'goldfish-guition-7' || 'part-goldfish' }}
+          path: firmware/esp32p4/out/
+          if-no-files-found: error
+          retention-days: 30
+
+  join:
+    name: One ZIP
+    needs: [kern, goldfish]
+    # Skipped builds are fine when the parts are from earlier runs.
+    if: >-
+      !cancelled() && (inputs.what == 'Join the two latest parts' ||
+      (inputs.what == 'Kern + Goldfish in one ZIP' && needs.kern.result == 'success' && needs.goldfish.result == 'success'))
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1.1@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.kern_ref }}
+      - name: Find the parts
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HERE: ${{ inputs.what != 'Join the two latest parts' && github.run_id || '' }}
+        run: |
+          find_run() {
+              python3 - "$1" <<'PY'
+          import json, os, sys, urllib.request
+          url = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts?per_page=100&name={sys.argv[1]}"
+          request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"]})
+          found = [a for a in json.load(urllib.request.urlopen(request))["artifacts"] if not a["expired"]]
+          if not found:
+              sys.exit(f"There is no {sys.argv[1]} yet. Build that part first.")
+          print(max(found, key=lambda a: a["created_at"])["workflow_run"]["id"])
+          PY
+          }
+          for part in kern goldfish; do
+              run=${HERE:-$(find_run part-$part)}
+              echo "$part=$run" >> "$GITHUB_OUTPUT"
+              echo "part-$part is from run $run" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: part-kern
+          path: part-kern
+          run-id: ${{ steps.find.outputs.kern }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: part-goldfish
+          path: part-goldfish
+          run-id: ${{ steps.find.outputs.goldfish }}
+          github-token: ${{ github.token }}
+      - name: Join
+        run: |
+          . "$IDF_PATH/export.sh"
+          scripts/bundle_dual.sh join part-kern part-goldfish/goldfish.bin out
+          { echo '```'; cat out/flash_args; echo '```'; echo "Install the ZIP **kern-goldfish-guition-7** below."; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kern-goldfish-guition-7
+          path: out/
+          if-no-files-found: error
+          retention-days: 30

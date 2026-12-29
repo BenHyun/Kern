@@ -23,6 +23,9 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 | One-by-one dice check, metal plates, blank plate backup | Only in the simulator and automatic tests |
 | Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
 | Calculator cover ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only in the simulator and automatic tests |
+| Kern and Goldfish on one board ([`Guition_7_Dual`](https://github.com/BenHyun/Kern/tree/Guition_7_Dual) branch) | Only in the simulator and automatic tests |
+
+To build one yourself, open [Build firmware](https://github.com/BenHyun/Kern/actions/workflows/build-firmware.yml), choose **Run workflow** and what to build: Kern, Goldfish, or both in one ZIP. The ZIP is at the bottom of the finished run.
 
 Ready-built firmware of every version, with its commit, build time and description, is on the [`firmware`](https://github.com/BenHyun/Kern/tree/firmware) branch.
 
@@ -30,7 +33,7 @@ Ready-built firmware of every version, with its commit, build time and descripti
 
 ### Commit by commit
 
-Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15 to 19 from 2026-12-27, the later ones from 2026-12-28.
+Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15 to 19 from 2026-12-27, the later ones from 2026-12-28 and 2026-12-29.
 
 1. **Read 50 dice from one photo to make a mnemonic** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
    Adds a camera button to the dice page. It reads only the top faces of dice that lie scattered or touch each other, and leaves out the dots on their sides. The numbers are shown on the photo, where each one can be corrected, removed or added; uncertain dice are orange. Rolls are used in the order they lie, never sorted by value, which would lose entropy.<br>
@@ -113,6 +116,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 26. **Read QR codes punched as dents in metal** ([`91a9fce`](https://github.com/BenHyun/Kern/commit/91a9fce217d85d789c252bc2b0d5e75765886dbe), on the `Guition_7_SmartCard` branch)<br>
     The reader of commit 9 only found dark dots. A dent is half dark and half shining, so a punched steel plate was not read. Dots are now also found by how much they stand out from the metal, and each one is compared with the fixed patterns of the same QR code, which leaves out scratches. The plate should fill most of the picture. Compare the words afterwards: a compact SeedQR has no checksum of its own.<br>
     Main files: `main/qr/dot_qr.c`, `main/utils/blob_grid.c`
+27. **Share the board with Goldfish** ([`664bbeb`](https://github.com/BenHyun/Kern/commit/664bbeb8a1dff9b6bfcbd5724086d1de43be765f), on the `Guition_7_Dual` branch)<br>
+    An optional build that has Kern and the 7-inch port of [Goldfish](https://github.com/BenHyun/goldfish) in one flash. Kern always starts first; after the calculator and the PIN it asks which of the two to use, and starts Goldfish for one start only. Unplugging the board leads back to Kern. Settings and stored files stay where they were, and updates from the SD card leave Goldfish alone. Without `sdkconfig.dual` the firmware is the same as before.<br>
+    Main files: `main/core/dual_boot.c`, `main/pages/firmware_choice.c`, `partitions_dual.csv`, `scripts/bundle_dual.sh`
 
 ---
 
