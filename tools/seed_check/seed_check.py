@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,6 +23,7 @@ sys.path[:0] = [str(HERE), str(HERE / "lib")]
 import qrcodegen  # noqa: E402
 import seeds  # noqa: E402
 
+PREFIX = "seed_check_"
 WORDLIST = (HERE / "english.txt").read_text().split()
 
 
@@ -41,10 +43,10 @@ def read_ram(folder, progress):
     shutil.copy(HERE / "read_ram.tcl", folder)
     command += ["-c", "gdb port disabled; tcl port disabled; telnet port disabled",
                 "-f", "read_ram.tcl", "-c", "read_ram ."]
-    flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+    # In the same window, so that closing it ends OpenOCD as well.
     run = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                           stdin=subprocess.DEVNULL, cwd=folder, text=True, errors="replace", **flags)
-    log, unread, total, finished = [], [], 0, False
+                           stdin=subprocess.DEVNULL, cwd=folder, text=True, errors="replace")
+    log, unread, total, finished, stopped = [], [], 0, False, False
     for line in run.stdout:
         log.append(line.rstrip())
         word = line.split()
@@ -56,8 +58,12 @@ def read_ram(folder, progress):
             unread.append((int(word[1], 16), int(word[2], 0)))
         elif line.startswith("FINISHED"):
             finished = True
+        elif line.startswith("STOPPED"):
+            stopped = True
     run.stdout.close()
     run.wait()
+    if stopped:
+        raise Problem("stopped", "")
     if not finished:
         text = "\n".join(log)
         if re.search("could not find or open device|LIBUSB_ERROR", text):
@@ -83,7 +89,7 @@ class Check:
         # Another seed, never shown: finding it would mean the search is wrong.
         self.decoy = seeds.patterns(*seeds.make_words(WORDLIST))
         self.digits = "".join(f"{i:04d}" for i in index)
-        self.busy, self.done, self.results = None, 0, {}
+        self.busy, self.done, self.started, self.results, self.folder = None, 0, 0, {}, None
 
     def qr(self):
         code = qrcodegen.QrCode.encode_segments(
@@ -99,18 +105,27 @@ class Check:
         with self.lock:
             if self.busy or (step == "after" and not self.results.get("before", {}).get("count")):
                 return
-            self.busy, self.done = step, 0
+            self.busy, self.done, self.started = step, 0, time.monotonic()
             self.results.pop(step, None)
             if step == "before":
                 self.results.pop("after", None)
         threading.Thread(target=self._look, args=(step,), daemon=True).start()
+
+    def stop(self):
+        folder = self.folder
+        if folder:
+            try:
+                Path(folder, "stop").touch()
+            except OSError:
+                pass  # it has just finished
 
     def _look(self, step):
         def progress(part):
             self.done = part
 
         try:
-            with tempfile.TemporaryDirectory() as folder:
+            with tempfile.TemporaryDirectory(prefix=PREFIX, ignore_cleanup_errors=True) as folder:
+                self.folder = folder
                 unread, total = read_ram(folder, progress)
                 blocks = [(int(f.stem, 16), f.read_bytes()) for f in Path(folder).glob("0x*.bin")]
             missed = {a for a, _ in unread}
@@ -128,11 +143,12 @@ class Check:
             result = {"error": problem.kind, "log": problem.log}
         except OSError as problem:
             result = {"error": "read", "log": str(problem)}
+        self.folder = None
         self.results[step] = result
         self.busy = None
 
     def state(self):
-        return {"busy": self.busy, "done": self.done, "results": self.results, "words": self.words}
+        return {"busy": self.busy, "seconds": int(time.monotonic() - self.started), "done": self.done, "results": self.results, "words": self.words}
 
 
 def serve(check):
@@ -174,6 +190,8 @@ def serve(check):
                 return
             if self.path in ("/before", "/after"):
                 check.look(self.path[1:])
+            elif self.path == "/stop":
+                check.stop()
             elif self.path == "/new" and not check.busy:
                 check.new()
             self.reply(json.dumps(check.state()), "application/json")
@@ -182,9 +200,12 @@ def serve(check):
 
 
 def main():
+    # Copies of RAM left behind when the window was closed during a check.
+    for old in Path(tempfile.gettempdir()).glob(PREFIX + "*"):
+        shutil.rmtree(old, ignore_errors=True)
     server = serve(Check())
     url = f"http://127.0.0.1:{server.server_port}/"
-    print(f"시드 검사 페이지: {url}\n이 창을 닫으면 끝나요.", flush=True)
+    print(f"Seed check page: {url}\nClose this window to quit.", flush=True)
     webbrowser.open(url)
     try:
         server.serve_forever()

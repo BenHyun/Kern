@@ -39,6 +39,13 @@ proc read_ram { folder } {
     set done 0
     foreach {base size} $runs {
         for {set at 0} {$at < $size} {incr at $CHUNK} {
+            # The program makes this file when Stop is pressed.
+            if {[file exists stop]} {
+                resume
+                echo "STOPPED"
+                shutdown
+                return
+            }
             set len [expr {$size - $at < $CHUNK ? $size - $at : $CHUNK}]
             set address [format 0x%08x [expr {$base + $at}]]
             if {[catch {dump_image $folder/$address.bin $address $len} why]} {

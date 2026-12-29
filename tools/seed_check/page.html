@@ -1,50 +1,57 @@
 <!doctype html>
-<html lang="ko"><meta charset="utf-8"><title>시드 삭제 검사</title>
+<html lang="en"><meta charset="utf-8"><title>Seed check</title>
 <style>
 :root{color-scheme:light}
-body{font:16px/1.6 "Malgun Gothic",sans-serif;max-width:820px;margin:32px auto;padding:0 20px;color:#1f2a30;background:#fff}
+body{font:16px/1.6 "Segoe UI",sans-serif;max-width:820px;margin:32px auto;padding:0 20px;color:#1f2a30;background:#fff}
 h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:0 0 8px}
 section{background:#eef4f3;border-radius:12px;padding:20px 24px;margin:18px 0}
 section.off{opacity:.45}
 button{font:inherit;font-weight:700;padding:12px 22px;border:0;border-radius:8px;background:#1b6b66;color:#fff;cursor:pointer}
 button:disabled{background:#9aa9a8;cursor:default}button.plain{background:#fff;color:#1b6b66;border:1px solid #1b6b66}
 .row{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.row>div{flex:1;min-width:300px}.qr{width:260px;height:260px;background:#fff}
-progress{width:100%;height:14px}.good{color:#1a7f37}.bad{color:#b3261e}.answer{font-size:19px;font-weight:700;margin:12px 0 4px}
+progress{width:100%;height:14px}.good{color:#1a7f37}.bad{color:#b3261e}.slow{color:#d00000;font-weight:700;margin-left:12px}button.stop{background:#b3261e}.answer{font-size:19px;font-weight:700;margin:12px 0 4px}
 pre{white-space:pre-wrap;font-size:12px;background:#fff;padding:10px;border-radius:8px;max-height:200px;overflow:auto}
 code{background:#fff;padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}ul{margin:6px 0;padding-left:22px}
 </style>
-<h1>시드 삭제 검사</h1>
-<p>시험용 시드를 넣었을 때와 지웠을 때, 보드의 메모리에서 그 시드를 직접 찾아봐요. <b>진짜 시드는 쓰지 마세요.</b></p>
-<section><h2>1. 시험용 시드를 보드로 읽으세요</h2>
-<div class="row"><img class="qr" id="qr" alt="시험용 SeedQR"><div>
-<p>Kern이나 Goldfish에서 이 QR을 읽어 지갑을 여세요. 단어가 아래와 같은지 보세요.</p><p id="words"></p>
-<button class="plain" id="new">다른 시드 만들기</button></div></div></section>
-<section id="s2"><h2>2. 지우기 전에 찾아보기</h2><p>지갑이 열린 채로 보드를 USB로 PC에 연결하고 누르세요. 읽는 동안 보드 화면은 멈춰요.</p>
-<button id="before">지우기 전 검사</button><div id="r-before"></div></section>
-<section id="s3"><h2>3. 보드에서 시드를 지우세요</h2>
-<ul><li><b>Kern</b>: 왼쪽 위 전원 버튼 → Yes</li><li><b>Goldfish</b>: Wallet options → Forget seed</li><li><b>전원</b>: USB와 배터리를 모두 빼고 1분 뒤 다시 연결</li></ul></section>
-<section id="s4"><h2>4. 지운 뒤에 다시 찾아보기</h2><p>보드가 켜져 있을 때 누르세요. 여러 번 해도 돼요.</p>
-<button id="after">지운 뒤 검사</button><div id="r-after"></div></section>
+<h1>Seed check</h1>
+<p>Looks for a test seed in the board's memory, before and after you erase it. <b>Never use a real seed.</b></p>
+<section><h2>1. Load the test seed on the board</h2>
+<div class="row"><img class="qr" id="qr" alt="Test SeedQR"><div>
+<p>Scan this QR with Kern or Goldfish and open the wallet. The words must match these:</p><p id="words"></p>
+<button class="plain" id="new">New test seed</button></div></div></section>
+<section id="s2"><h2>2. Check before erasing</h2><p>Keep the wallet open and connect the board to this PC by USB. The board's screen freezes during the check.</p>
+<button id="before">Check before</button><span class="slow">Takes more than 10 minutes</span><div id="r-before"></div></section>
+<section id="s3"><h2>3. Erase the seed on the board</h2>
+<ul><li><b>Kern</b>: power button at the top left, then Yes</li><li><b>Goldfish</b>: Wallet options, then Forget seed</li><li><b>Power</b>: unplug USB and battery, wait 1 minute, plug in again</li></ul></section>
+<section id="s4"><h2>4. Check after erasing</h2><p>The board must be on. You can repeat this check.</p>
+<button id="after">Check after</button><span class="slow">Takes more than 10 minutes</span><div id="r-after"></div></section>
 <script>
-const $=id=>document.getElementById(id),names={"words":"단어","entropy":"시드 원본 값","BIP39 seed":"BIP39 시드","SeedQR digits":"SeedQR 숫자","word numbers":"단어 번호","master key":"마스터 키"};
-let last="";
+const $=id=>document.getElementById(id),names={"words":"Words","entropy":"Entropy","BIP39 seed":"BIP39 seed","word numbers":"Word numbers","master key":"Master key"};
+let last="",stopping=false;
 function add(to,tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;to.append(e);return e}
-function show(step,s){const box=$("r-"+step),r=s.results[step];box.replaceChildren();
- if(s.busy===step){add(box,"p",`메모리를 읽는 중이에요. ${Math.floor(s.done*100)}%`);const p=add(box,"progress","");p.value=s.done;return}
- if(!r)return;
- if(r.error){const t={connect:"보드에 연결하지 못했어요.",read:"메모리를 읽지 못했어요.",search:"검사 프로그램에 문제가 있어 결과를 믿을 수 없어요."}[r.error];add(box,"p",t,"answer bad");
-  if(r.error==="connect"){const l=add(box,"ul","");["보드가 켜져 있고 USB가 PC에 연결됐는지 보세요. USB 포트가 두 개면 다른 쪽도 해 보세요.","웹 플래셔나 다른 프로그램이 보드에 연결돼 있으면 닫으세요.","그래도 안 되면 install-driver.bat을 한 번 실행하고 USB를 다시 꽂으세요."].forEach(x=>add(l,"li",x))}
+const time=n=>`${Math.floor(n/60)} min ${n%60} s`;
+function show(step,s){const box=$("r-"+step),r=s.results[step];
+ if(s.busy===step){
+  if(!box.querySelector("progress")){box.replaceChildren();add(box,"p","");add(box,"progress","");add(box,"p","This takes more than 10 minutes. Keep the board connected.","bad");
+   add(box,"button","Stop","stop").onclick=()=>{stopping=true;post("/stop")}}
+  box.querySelector("p").textContent=stopping?"Stopping...":`Reading the memory: ${Math.floor(s.done*100)}%, ${time(s.seconds)} so far`+(s.done>.03?`, about ${time(Math.round(s.seconds*(1/s.done-1)))} left`:"");
+  box.querySelector("progress").value=s.done;box.querySelector("button").disabled=stopping;return}
+ box.replaceChildren();if(!r)return;
+ if(r.error==="stopped"){add(box,"p","Stopped. There is no result.","answer");add(box,"p","If the board's screen stays frozen, unplug it and plug it in again.");return}
+ if(r.error){const t={connect:"Could not connect to the board.",read:"Could not read the memory.",search:"This program made a mistake, so the result can't be trusted."}[r.error];add(box,"p",t,"answer bad");
+  if(r.error==="connect"){const l=add(box,"ul","");["Is the board on, and its USB connected to this PC? If it has two USB ports, try the other one.","Close the web flasher and any other program that uses the board.","Still no connection? Run install-driver.bat once, then plug the USB in again."].forEach(x=>add(l,"li",x))}
   add(box,"pre",r.log);return}
  const mb=(r.read/1048576).toFixed(1),all=(r.total/1048576).toFixed(1);
- const short=r.read<r.total,b=s.results.before;
- if(step==="before")r.count?add(box,"p",`시드를 찾았어요 (${r.count}곳). 검사가 제대로 돼요. 3번으로 가세요.`,"answer good"):add(box,"p","시드를 찾지 못했어요. 이 상태로는 지워졌는지 판단할 수 없어요. 지갑이 열려 있는지, 단어가 같은지 보세요.","answer bad");
- else if(r.count)add(box,"p",`시드의 흔적이 남아 있어요 (${r.count}곳).`,"answer bad");
- else if(r.blank||short||r.read<b.read*.9)add(box,"p","찾지 못했지만, 메모리를 다 읽지 못해서 확실하지 않아요. 다시 해 보세요.","answer bad");
- else add(box,"p","시드를 찾지 못했어요. 지우기 전에는 있던 값이 읽은 메모리에 없어요.","answer good");
- add(box,"p",`읽은 메모리: ${mb} MB / ${all} MB`);
- if(r.count){const l=add(box,"ul","");for(const[k,v]of Object.entries(r.kinds))add(l,"li",`${names[k]||k.replace("account key","계정 키")}: ${v.count}곳 (${v.at.join(", ")}${v.count>v.at.length?" ...":""})`)}
- if(step==="after"&&!r.count)add(box,"p","화면 그림처럼 모양으로 남은 것이나, 칩을 뜯어 읽는 방법까지 확인한 것은 아니에요.")}
+ const short=r.read<r.total,b=s.results.before,places=n=>n===1?"1 place":`${n} places`;
+ if(step==="before")r.count?add(box,"p",`Seed found in ${places(r.count)}. The check works. Go to step 3.`,"answer good"):add(box,"p","Seed not found, so step 4 would prove nothing. Is the wallet open, and do the words match?","answer bad");
+ else if(r.count)add(box,"p",`Traces of the seed are left in ${places(r.count)}.`,"answer bad");
+ else if(r.blank||short||r.read<b.read*.9)add(box,"p","Not found, but some memory could not be read, so this is not certain. Try again.","answer bad");
+ else add(box,"p","Seed not found. It was there before, and is no longer in the memory that was read.","answer good");
+ add(box,"p",`Memory read: ${mb} of ${all} MB`);
+ if(r.count){const l=add(box,"ul","");for(const[k,v]of Object.entries(r.kinds))add(l,"li",`${names[k]||k[0].toUpperCase()+k.slice(1)}: ${v.count} (${v.at.join(", ")}${v.count>v.at.length?" ...":""})`)}
+ if(step==="after"&&!r.count)add(box,"p","This can't find words left as a picture, or what a lab could read from an opened chip.")}
 function draw(s){const words=s.words.join(" ");if(words!==last){last=words;$("qr").src="/qr?"+Date.now();$("words").textContent=words}
+ if(!s.busy)stopping=false;
  show("before",s);show("after",s);const ok=s.results.before&&s.results.before.count;
  $("before").disabled=$("new").disabled=!!s.busy;$("after").disabled=!!s.busy||!ok;$("s3").className=$("s4").className=ok?"":"off"}
 const post=p=>fetch(p,{method:"POST",headers:{"X-Seed-Check":"1"}}).then(r=>r.json()).then(draw);

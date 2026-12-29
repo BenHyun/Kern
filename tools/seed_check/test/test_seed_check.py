@@ -113,6 +113,19 @@ class WholePath(unittest.TestCase):
             [os.environ["OPENOCD"], "-c", "error {esp_usb_jtag: could not find or open device!}"])
         self.assertEqual(self.look("before")["error"], "connect")
 
+    def test_stop(self):
+        self.ram(b"")
+        self.ask("/before", post=True)
+        while not self.check.folder:
+            time.sleep(.01)
+        self.ask("/stop", post=True)
+        for _ in range(100):
+            state = json.loads(self.ask("/state"))
+            if not state["busy"]:
+                break
+            time.sleep(.05)
+        self.assertEqual(state["results"]["before"]["error"], "stopped")
+
     def test_page_is_only_for_itself(self):
         self.assertIn("<svg", self.ask("/qr"))
         self.assertIn("SeedQR", self.ask("/"))
