@@ -19,7 +19,8 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 | Reading 50 dice from one photo | On the board |
 | Reading blank plates with the camera | On the board with example pictures; a really punched plate is read since commit 21; scratched ones since commit 22, unless the shadows are strong |
 | Guide pages before the camera | On the board |
-| One-by-one dice check, dotted QR codes, metal plates, blank plate backup | Only in the simulator and automatic tests |
+| QR codes punched as dents in metal, or marked as dots | On the board with a punched 21x21 code; 25x25 and 29x29 only in automatic tests |
+| One-by-one dice check, metal plates, blank plate backup | Only in the simulator and automatic tests |
 | Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
 | Calculator cover ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only in the simulator and automatic tests |
 
