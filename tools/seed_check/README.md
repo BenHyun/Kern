@@ -10,6 +10,8 @@ Guition (ESP32-P4), and changes neither the firmware nor the flash.
 3. Erase the seed on the board, or cut its power.
 4. It looks again and must **not find** it.
 
+Step by step, with pictures, in Korean: [MANUAL.ko.md](MANUAL.ko.md).
+
 ## Use it
 
 Windows: get the `seed-check-windows` artifact of the
