@@ -126,7 +126,7 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
     Adds **Switch to Goldfish** to Kern's first menu, the counterpart of **Switch to Kern** in Goldfish. It asks, then restarts. Neither is shown in the builds that have only one of the two.<br>
     Main files: `main/pages/login/login.c`, `main/pages/firmware_choice.c`
 30. **Check on a PC whether an erased seed is gone** ([`0dced78`](https://github.com/BenHyun/Kern/commit/0dced788a94095e2bd6f900be88cf5e64e2f92e9), on the `Guition_7_SmartCard` branch)<br>
-    A Windows program that makes a random test seed, and looks for it in the RAM of the running board before and after erasing. Works with Kern and Goldfish; the firmware is the same. Tested with made-up memory, not yet with a board.<br>
+    A Windows program that makes a random test seed, and looks for it in the RAM of the running board before and after erasing. Works with Kern and Goldfish; the firmware is the same. It works on the 7" board.<br>
     Main files: `tools/seed_check/`, `.github/workflows/seed-check.yml`
 31. **Explain the seed check step by step** ([`c2fe366`](https://github.com/BenHyun/Kern/commit/c2fe366fdb525a06fe34e0a6e95c155b77c1aebc), on the `Guition_7_SmartCard` branch)<br>
     A manual in Korean with pictures: getting the program, loading the test seed, both checks, and what to do when the board doesn't connect.<br>
@@ -134,6 +134,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 32. **Make the long seed check easier to follow** ([`f44a501`](https://github.com/BenHyun/Kern/commit/f44a50178ae2f8e1acc3cc8a9b584ce332e57300), on the `Guition_7_SmartCard` branch)<br>
     The program is in English, says in red that a check takes more than 10 minutes, shows the time left, and has a **Stop** button that lets the board run on.<br>
     Main files: `tools/seed_check/page.html`, `tools/seed_check/seed_check.py`
+33. **Show what the seed check found** ([`ee302b4`](https://github.com/BenHyun/Kern/commit/ee302b46733d688e6d9d43dc36263491b60d1718), on the `Guition_7_SmartCard` branch)<br>
+    Each place in memory is listed with the value found there and the words it stands for, instead of addresses only.<br>
+    Main files: `tools/seed_check/seeds.py`, `tools/seed_check/page.html`
 
 ---
 
