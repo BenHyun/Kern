@@ -109,6 +109,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 25. **Remove the template button** ([`f120a93`](https://github.com/BenHyun/Kern/commit/f120a93c234ef9661a84115eb60efbbcf2a9d2dd), on the `Guition_7_SmartCard` branch)<br>
     Takes the **Get template** button of commit 24 out again to keep the two pages simple. The PDF of commit 23 stays where it is.<br>
     Main files: `main/pages/shared/photo_guide.c`, `main/pages/home/backup/mnemonic_plate.c`
+26. **Read QR codes punched as dents in metal** ([`91a9fce`](https://github.com/BenHyun/Kern/commit/91a9fce217d85d789c252bc2b0d5e75765886dbe), on the `Guition_7_SmartCard` branch)<br>
+    The reader of commit 9 only found dark dots. A dent is half dark and half shining, so a punched steel plate was not read. Dots are now also found by how much they stand out from the metal, and each one is compared with the fixed patterns of the same QR code, which leaves out scratches. The plate should fill most of the picture. Compare the words afterwards: a compact SeedQR has no checksum of its own.<br>
+    Main files: `main/qr/dot_qr.c`, `main/utils/blob_grid.c`
 
 ---
 
