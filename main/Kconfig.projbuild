@@ -50,6 +50,15 @@ menu "Kern Configuration"
             For a camera that sits upside down in its case. The PPA turns the
             picture while it scales it for the screen.
 
+    config KERN_DUAL_BOOT
+        bool "Share the board with Goldfish"
+        default n
+        help
+            Adds a page after unlocking that asks whether to use Kern or
+            Goldfish, which then has the third app slot of partitions_dual.csv.
+            Set through sdkconfig.dual, which also selects that table, and
+            only useful in the bundle that scripts/bundle_dual.sh makes.
+
     config KERN_BOARD_NAME
         string
         default "wave_4b" if KERN_BOARD_WAVE_4B

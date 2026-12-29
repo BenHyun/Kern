@@ -146,6 +146,7 @@ set(STUB_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/esp_idf_stubs/freertos_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/esp_idf_stubs/fw_update_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/esp_idf_stubs/secure_boot_sim.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/esp_idf_stubs/dual_boot_sim.c
 )
 
 # --- Application utilities ---
@@ -366,6 +367,7 @@ set(APP_PAGE_SOURCES
     # Top-level pages
     ${APP_PAGES_DIR}/capture_entropy.c
     ${APP_PAGES_DIR}/disclaimer.c
+    ${APP_PAGES_DIR}/firmware_choice.c
     ${APP_PAGES_DIR}/load_descriptor_storage.c
     ${APP_PAGES_DIR}/passphrase.c
     ${APP_PAGES_DIR}/cover.c
@@ -711,6 +713,21 @@ if(NOT APPLE)
         string(REPLACE "x" ";" panel_size ${panel})
         add_test(NAME cover_${panel} COMMAND kern_sim_cover ${panel_size})
         set_tests_properties(cover_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
+
+    add_executable(kern_sim_firmware_choice
+        tests/firmware_choice.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_firmware_choice PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_firmware_choice PRIVATE -UNDEBUG)
+    foreach(panel 480x800 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME firmware_choice_${panel} COMMAND kern_sim_firmware_choice ${panel_size})
+        set_tests_properties(firmware_choice_${panel} PROPERTIES TIMEOUT 60)
     endforeach()
 
     add_executable(kern_sim_smartcard

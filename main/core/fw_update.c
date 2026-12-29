@@ -6,6 +6,7 @@
 #include <esp_ota_ops.h>
 #include <esp_secure_boot.h>
 #include <psa/crypto.h>
+#include <sdkconfig.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -195,6 +196,22 @@ out:
   return ret;
 }
 
+/* The slot an update goes to: the one of Kern's two that isn't running. */
+static const esp_partition_t *update_slot(void) {
+#if CONFIG_KERN_DUAL_BOOT
+  /* The third is Goldfish's, which the general rule would give away. */
+  const esp_partition_t *running = esp_ota_get_running_partition();
+  return esp_partition_find_first(ESP_PARTITION_TYPE_APP,
+                                  running && running->subtype ==
+                                                 ESP_PARTITION_SUBTYPE_APP_OTA_0
+                                      ? ESP_PARTITION_SUBTYPE_APP_OTA_1
+                                      : ESP_PARTITION_SUBTYPE_APP_OTA_0,
+                                  NULL);
+#else
+  return esp_ota_get_next_update_partition(NULL);
+#endif
+}
+
 int fw_update_apply(const char *path, fw_update_progress_cb_t progress_cb,
                     void *user_data, const char **err_out) {
   const char *err = "Update failed";
@@ -215,7 +232,7 @@ int fw_update_apply(const char *path, fw_update_progress_cb_t progress_cb,
   if (fsize <= 0 || fseek(f, 0, SEEK_SET) != 0)
     goto out;
 
-  const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
+  const esp_partition_t *next = update_slot();
   if (!next) {
     err = "No OTA partition available";
     goto out;

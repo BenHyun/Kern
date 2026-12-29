@@ -12,6 +12,7 @@
 #include "../utils/worker_task.h"
 #include "cover.h"
 #include "disclaimer.h"
+#include "firmware_choice.h"
 #include "login/login.h"
 #include "pin/pin_page.h"
 #include "screensaver.h"
@@ -28,12 +29,14 @@ static bool device_locked = false;
 
 static void login_now(void) { login_page_create(lv_screen_active()); }
 
+static void choose_firmware(void) { firmware_choice_gate(login_now); }
+
 // Gating the login page rather than boot itself keeps the disclaimer
 // unskippable: an idle timeout at the dialog locks the device, and the login
 // page it eventually returns to is behind the same gate.
 static void unlock_finished(void) {
   device_locked = false;
-  disclaimer_gate(login_now);
+  disclaimer_gate(choose_firmware);
 }
 
 // ---------------------------------------------------------------------------
