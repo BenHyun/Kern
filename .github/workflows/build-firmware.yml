@@ -18,7 +18,7 @@ on:
           - Join the two latest parts
       kern_ref:
         description: Kern branch or commit
-        default: Guition_7_Dual
+        default: Guition_7_SmartCard
       goldfish_ref:
         description: Goldfish branch or commit
         default: claude/project-thread-aui7c2
