@@ -389,6 +389,16 @@ static bool can_turn(const seed_plate_t *plate, int turns) {
 #define NEAR_NEXT 0.32f // Of a step, off its place: may belong to the next
 #define FAINT 0.35f     // Of a typical dot
 #define MAX_BESIDE 5
+#define FAINT_PEAK 0.1f // Sorted out by keep_marks()
+#define LOW_PEAK 0.35f  // Of a guide dot: less is never a mark
+#define HIGH_PEAK 0.8f  // More always is one
+#define UNSURE 0.05f    // Of a guide dot, from the limit between them
+#define OFF_PLACE 0.42f // Of a step
+#define MIN_GAP 0.12f   // Of a guide dot: less is too blurred to tell
+#define MAX_LOST 1
+#define EDGE 0.7f // Of a peak
+#define MIN_PEAK 6
+#define MAX_PEAKS 220
 #define BLANK_MAX_MARKS 150 // With the guide dots. More: one in every square
 
 static bool find_round_dots(blob_grid_t *g) {
@@ -460,7 +470,7 @@ static void refine_grid(const blob_grid_t *g, seed_plate_t *plate, int depth) {
 
 // Puts each dot in the place it is nearest to, and points out what could be
 // taken either way.
-static bool place_dots(work_t *w, seed_plate_t *plate) {
+static bool place_dots(work_t *w, seed_plate_t *plate, float faint) {
   const blob_grid_t *g = &w->grid;
   grid_map_t to_grid;
   if (!frame_to_grid(plate, &to_grid))
@@ -483,7 +493,7 @@ static bool place_dots(work_t *w, seed_plate_t *plate) {
     float du = u - (float)c, dv = v - (float)r;
     marks += !plate->marked[r][c];
     // Two in one place: one of them may be meant for the next.
-    bool doubt = plate->marked[r][c] || g->blobs[i].mass < FAINT * typical;
+    bool doubt = plate->marked[r][c] || g->blobs[i].mass < faint * typical;
     plate->marked[r][c] = true;
     int nc = fabsf(du) > NEAR_NEXT ? c + (du > 0 ? 1 : -1) : c;
     int nr = fabsf(dv) > NEAR_NEXT ? r + (dv > 0 ? 1 : -1) : r;
@@ -538,8 +548,170 @@ static void doubt_faint_marks(const work_t *w, seed_plate_t *plate) {
         plate->uncertain[r][c] = true;
 }
 
-static bool find_blank(work_t *w, seed_plate_t *plate) {
-  if (!find_round_dots(&w->grid))
+// An edge, unlike a dot, goes on to both sides.
+static bool on_edge(const blob_grid_t *g, int x, int y, int radius) {
+  static const float ways[][2] = {
+      {1.0f, 0.0f}, {0.92f, 0.38f},  {0.71f, 0.71f},  {0.38f, 0.92f},
+      {0.0f, 1.0f}, {-0.38f, 0.92f}, {-0.71f, 0.71f}, {-0.92f, 0.38f}};
+  const uint8_t *p = &g->gray[y * g->size + x];
+  float least = EDGE * (float)(255 - *p);
+  for (size_t i = 0; i < sizeof(ways) / sizeof(ways[0]); i++) {
+    int off = (int)lroundf(ways[i][1] * (float)radius) * g->size +
+              (int)lroundf(ways[i][0] * (float)radius);
+    if ((float)(255 - p[off]) > least && (float)(255 - p[-off]) > least)
+      return true;
+  }
+  return false;
+}
+
+// Dents and holes that a blurred or dull photo leaves without an outline are
+// still the places that differ most from what is around them. Takes the peaks
+// of a folded frame for dots, with how much they stand out for a mass: those of
+// the grid only, if one is given.
+static bool find_peaks(blob_grid_t *g, int radius, const seed_plate_t *plate) {
+  int n = g->size;
+  grid_map_t to_grid;
+  if (plate && !frame_to_grid(plate, &to_grid))
+    return false;
+  g->count = 0;
+  for (int y = radius; y < n - radius; y++) {
+    for (int x = radius; x < n - radius; x++) {
+      const uint8_t *p = &g->gray[y * n + x];
+      int peak = *p; // The lowest
+      if (peak > 255 - MIN_PEAK || p[-1] <= peak || p[1] < peak ||
+          p[-n] <= peak || p[n] < peak)
+        continue;
+      bool lowest = true;
+      float mass = 0, sum_x = 0, sum_y = 0;
+      for (int v = -radius; v <= radius && lowest; v++) {
+        for (int u = -radius; u <= radius; u++) {
+          int level = p[v * n + u];
+          if (level < peak || (level == peak && (v < 0 || (v == 0 && u < 0)))) {
+            lowest = false;
+            break;
+          }
+          // The upper half of the peak
+          float above = (float)(255 - level) - 0.5f * (float)(255 - peak);
+          if (above > 0) {
+            mass += above;
+            sum_x += above * (float)u;
+            sum_y += above * (float)v;
+          }
+        }
+      }
+      if (!lowest || on_edge(g, x, y, radius))
+        continue;
+      if (plate) {
+        float u, v, end = (float)GUIDE_DOTS_SIDE + 0.5f;
+        grid_map_apply(&to_grid, (float)x, (float)y, &u, &v);
+        if (!(u > -1.5f && v > -1.5f && u < end && v < end))
+          continue;
+      }
+      blob_t b = {.x = (float)x + sum_x / mass,
+                  .y = (float)y + sum_y / mass,
+                  .mass = (float)(255 - peak)};
+      int at = g->count;
+      if (at == MAX_PEAKS) { // In place of the least one
+        at = 0;
+        for (int i = 1; i < MAX_PEAKS; i++)
+          if (g->blobs[i].mass < g->blobs[at].mass)
+            at = i;
+        if (g->blobs[at].mass >= b.mass)
+          continue;
+      } else {
+        g->count++;
+      }
+      g->blobs[at] = b;
+    }
+  }
+  return g->count >= 2 * GUIDE_DOTS_SIDE;
+}
+
+// Peaks are everywhere on a rough plate. Marks stand out as much as the guide
+// dots do, the rest much less: the widest gap in between tells them apart.
+// Keeps only the marks. Returns how clear the gap is, 0 if this is no plate.
+static float keep_marks(blob_grid_t *g, seed_plate_t *plate) {
+  float cells[GUIDE_DOTS_SIDE][GUIDE_DOTS_SIDE] = {{0}};
+  float guides[2 * GUIDE_DOTS_SIDE], levels[MAX_PEAKS + 2];
+  grid_map_t to_grid;
+  int n = 0, count = 0, missing = 0, astray = 0, kept = 0;
+  if (!frame_to_grid(plate, &to_grid))
+    return 0;
+  for (int i = 0; i < g->count; i++) {
+    float u, v;
+    grid_map_apply(&to_grid, g->blobs[i].x, g->blobs[i].y, &u, &v);
+    float c = roundf(u), r = roundf(v);
+    if (c >= 0 && r >= 0 && c < GUIDE_DOTS_SIDE && r < GUIDE_DOTS_SIDE &&
+        hypotf(u - c, v - r) < OFF_PLACE)
+      cells[(int)r][(int)c] = fmaxf(cells[(int)r][(int)c], g->blobs[i].mass);
+  }
+  for (int i = 0; i < GUIDE_DOTS_SIDE; i++) {
+    guides[n++] = cells[0][i];
+    if (i > 0)
+      guides[n++] = cells[i][0];
+  }
+  qsort(guides, (size_t)n, sizeof(guides[0]), compare_sizes);
+  float typical = guides[n / 2];
+  if (typical <= 0)
+    return 0;
+  levels[count++] = LOW_PEAK * typical;
+  levels[count++] = HIGH_PEAK * typical;
+  for (int r = 1; r < GUIDE_DOTS_SIDE; r++)
+    for (int c = 1; c < GUIDE_DOTS_SIDE; c++)
+      if (cells[r][c] > levels[0] && cells[r][c] < levels[1])
+        levels[count++] = cells[r][c];
+  qsort(levels, (size_t)count, sizeof(levels[0]), compare_sizes);
+  float gap = 0, limit = 0;
+  for (int i = 1; i < count; i++) {
+    if (levels[i] - levels[i - 1] > gap) {
+      gap = levels[i] - levels[i - 1];
+      limit = 0.5f * (levels[i] + levels[i - 1]);
+    }
+  }
+  for (int i = 0; i < n; i++)
+    missing += guides[i] < limit;
+  for (int i = 0; i < g->count; i++) {
+    float u, v;
+    if (g->blobs[i].mass < limit)
+      continue;
+    grid_map_apply(&to_grid, g->blobs[i].x, g->blobs[i].y, &u, &v);
+    astray += u > 0 && v > 0 && u < GUIDE_DOTS_SIDE - 1 &&
+              v < GUIDE_DOTS_SIDE - 1 &&
+              hypotf(u - roundf(u), v - roundf(v)) > OFF_PLACE;
+    g->blobs[kept++] = g->blobs[i];
+  }
+  g->count = kept;
+  if (missing > MAX_LOST || astray > MAX_LOST || gap < MIN_GAP * typical)
+    return 0;
+  // Those next to the limit are for the person to check.
+  for (int r = 1; r < GUIDE_DOTS_SIDE; r++)
+    for (int c = 1; c < GUIDE_DOTS_SIDE; c++)
+      if (fabsf(cells[r][c] - limit) < UNSURE * typical)
+        plate->uncertain[r][c] = true;
+  return gap / typical;
+}
+
+// Where two readings of the same grid differ, neither is sure.
+static void compare_readings(seed_plate_t *a, seed_plate_t *b) {
+  float x0, y0, x1, y1, step_x, step_y;
+  for (int k = 0; k < 2; k++) { // The corner, then the far end of the top
+    float c = k ? GUIDE_DOTS_SIDE - 1 : 0;
+    to_frame(a, c, 0, &x0, &y0);
+    to_frame(b, c, 0, &x1, &y1);
+    to_frame(b, c + 1, 0, &step_x, &step_y);
+    if (hypotf(x0 - x1, y0 - y1) > 0.5f * hypotf(step_x - x1, step_y - y1))
+      return;
+  }
+  for (int r = 1; r < GUIDE_DOTS_SIDE; r++)
+    for (int c = 1; c < GUIDE_DOTS_SIDE; c++)
+      if (a->marked[r][c] != b->marked[r][c])
+        a->uncertain[r][c] = b->uncertain[r][c] = true;
+}
+
+static bool find_blank(work_t *w, seed_plate_t *plate, int peak_radius,
+                       float *gap) {
+  if (!(peak_radius ? find_peaks(&w->grid, peak_radius, NULL)
+                    : find_round_dots(&w->grid)))
     return false;
   secure_memzero(plate, sizeof(*plate));
   plate->blank = true;
@@ -548,7 +720,12 @@ static bool find_blank(work_t *w, seed_plate_t *plate) {
     return false;
   for (int depth = 1; depth < GUIDE_DOTS_SIDE; depth++)
     refine_grid(&w->grid, plate, depth);
-  return place_dots(w, plate) && find_guided_turns(plate);
+  if (peak_radius && !find_peaks(&w->grid, peak_radius, plate))
+    return false;
+  if (peak_radius && (*gap = keep_marks(&w->grid, plate)) <= 0)
+    return false;
+  return place_dots(w, plate, peak_radius ? FAINT_PEAK : FAINT) &&
+         find_guided_turns(plate);
 }
 
 static int count_doubts(const seed_plate_t *plate) {
@@ -583,7 +760,7 @@ static bool detect_blank(const uint8_t *gray, int size, seed_plate_t *plate) {
       bool here = false;
       for (int k = 0; k < 3 && !here; k++) {
         blob_grid_erode(&w->grid);
-        here = find_blank(w, &found);
+        here = find_blank(w, &found, 0, NULL);
       }
       if (!here)
         continue;
@@ -592,6 +769,27 @@ static bool detect_blank(const uint8_t *gray, int size, seed_plate_t *plate) {
       int doubts = count_doubts(&found);
       if (fewest < 0 || doubts < fewest) {
         fewest = doubts;
+        *plate = found;
+      }
+    }
+    // One pixel out of this many of a side for the size of a dot. The clearest
+    // of them counts, if there was nothing without doubts so far.
+    static const int PARTS[] = {45, 66, 100, 140};
+    float clearest = 0;
+    bool outlined = fewest == 0;
+    for (size_t i = 0; i < sizeof(PARTS) / sizeof(PARTS[0]) && !outlined; i++) {
+      int radius = size / PARTS[i];
+      float gap = 0;
+      if (radius < 1)
+        break;
+      blob_grid_fold(&w->grid, gray, radius);
+      if (!find_blank(w, &found, radius, &gap))
+        continue;
+      if (clearest > 0)
+        compare_readings(&found, plate);
+      if (gap > clearest) {
+        clearest = gap;
+        fewest = count_doubts(&found);
         *plate = found;
       }
     }

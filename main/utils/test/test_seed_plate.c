@@ -191,6 +191,7 @@ int main(void) {
   test_no_plate();
   test_blank("blank_12", false);
   test_blank("blank_12_back", true);
+  test_blank("blank_12_blurred", false);
   test_blank("blank_24_first", false);
   test_blank("blank_24_second", false);
   test_blank("blank_unmarked", false);
