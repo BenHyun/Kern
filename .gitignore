@@ -13,6 +13,8 @@ build_wave_7b/
 build_crowpanel/
 build_p4_pico/
 build_guition_43/
+build_guition_7/
+build_guition_7_old/
 build_*_v3/
 build_wave_7b/
 sdkconfig
@@ -50,6 +52,7 @@ main/qr/test/test_parser
 main/qr/test/test_progress
 main/qr/test/test_yuv420
 main/qr/test/test_frame_pool
+main/qr/test/test_dot_qr
 main/core/test/test_derivation_path
 main/core/test/test_ss_whitelist_parse
 main/core/test/test_ss_whitelist_is_whitelisted
@@ -74,6 +77,9 @@ main/pages/bip_flow/test/test_bip_flow_register
 main/pages/bip_flow/test/test_bip_flow_header
 main/pages/bip_flow/test/test_bip388
 main/pages/bip_flow/test/test_liana
+main/utils/test/test_dice_detect
+main/utils/test/test_seed_plate
+main/utils/test/stb_image.o
 
 # IDE / tools
 .vscode/

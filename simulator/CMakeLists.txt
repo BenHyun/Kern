@@ -152,6 +152,10 @@ set(APP_UTIL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/secure_memory/secure_memory.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/bip39_filter.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/camera_pipeline.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/blob_grid.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/dice_detect.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/guide_dots.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/seed_plate.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/dice_quality.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/estimated_entropy.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/utf8.c
@@ -222,6 +226,7 @@ set(APP_UI_SOURCES
     ${APP_UI_DIR}/power.c
     ${APP_UI_DIR}/qr_grid_view.c
     ${APP_UI_DIR}/qr_widget.c
+    ${APP_UI_DIR}/word_grid.c
     ${APP_UI_DIR}/word_selector.c
     ${APP_UI_DIR}/wallet_source_picker.c
     ${APP_UI_DIR}/battery.c
@@ -300,10 +305,12 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/load_mnemonic/load_menu.c
     ${APP_PAGES_DIR}/load_mnemonic/load_storage.c
     ${APP_PAGES_DIR}/load_mnemonic/manual_input.c
+    ${APP_PAGES_DIR}/load_mnemonic/plate_scan.c
     ${APP_PAGES_DIR}/load_mnemonic/word_numbers_input.c
     # New mnemonic
     ${APP_PAGES_DIR}/new_mnemonic/new_mnemonic_menu.c
     ${APP_PAGES_DIR}/new_mnemonic/dice_rolls.c
+    ${APP_PAGES_DIR}/new_mnemonic/dice_scan.c
     ${APP_PAGES_DIR}/new_mnemonic/entropy_from_camera.c
     # Home
     ${APP_PAGES_DIR}/home/home.c
@@ -314,6 +321,7 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/home/public_key.c
     ${APP_PAGES_DIR}/home/backup/backup_menu.c
     ${APP_PAGES_DIR}/home/backup/mnemonic_qr.c
+    ${APP_PAGES_DIR}/home/backup/mnemonic_plate.c
     ${APP_PAGES_DIR}/home/backup/mnemonic_words.c
     # Settings
     ${APP_PAGES_DIR}/settings/descriptor_manager.c
@@ -325,6 +333,9 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/bip_flow/bip388.c
     ${APP_PAGES_DIR}/bip_flow/bip_flow.c
     ${APP_PAGES_DIR}/shared/address_checker.c
+    ${APP_PAGES_DIR}/shared/photo_capture.c
+    ${APP_PAGES_DIR}/shared/photo_guide.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/embedded_files.c
     ${APP_PAGES_DIR}/shared/descriptor_loader.c
     ${APP_PAGES_DIR}/shared/kef_decrypt_page.c
     ${APP_PAGES_DIR}/shared/kef_encrypt_page.c
@@ -357,12 +368,19 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/load/load.c
 )
 
+set(APP_ASSETS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../main/ui/assets)
+file(GLOB EMBEDDED_ASSETS ${APP_ASSETS_DIR}/*.z)
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/platform/embedded_files.c PROPERTIES
+    COMPILE_DEFINITIONS "ASSETS_DIR=\"${APP_ASSETS_DIR}\""
+    OBJECT_DEPENDS "${EMBEDDED_ASSETS}")
+
 # --- QR + k_quirc + cUR ---
 set(QR_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/seedqr.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/parser.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/export.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/scanner_engine.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/dot_qr.c
 )
 
 file(GLOB KQUIRC_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../components/k_quirc/src/*.c)
@@ -625,4 +643,40 @@ if(NOT APPLE)
     target_link_options(kern_sim_bip_flow PRIVATE -Wl,--wrap=qr_viewer_page_create_with_binary)
     add_test(NAME bip_flow COMMAND kern_sim_bip_flow)
     set_tests_properties(bip_flow PROPERTIES TIMEOUT 30)
+
+    add_executable(kern_sim_dice_scan
+        tests/dice_scan.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_dice_scan PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_dice_scan PRIVATE -UNDEBUG)
+    set(DICE_FIXTURES ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/test/fixtures)
+    # A tall, a square and a landscape panel
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME dice_scan_${panel} COMMAND kern_sim_dice_scan
+            ${DICE_FIXTURES}/dice_overhead.jpg ${DICE_FIXTURES}/dice_overhead.txt ${panel_size})
+        set_tests_properties(dice_scan_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
+
+    add_executable(kern_sim_plate_scan
+        tests/plate_scan.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_plate_scan PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_plate_scan PRIVATE -UNDEBUG)
+    set(PLATE_FIXTURES ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/test/fixtures)
+    # A tall, a square and a landscape panel
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME plate_scan_${panel} COMMAND kern_sim_plate_scan
+            ${PLATE_FIXTURES} ${panel_size})
+        set_tests_properties(plate_scan_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
 endif()

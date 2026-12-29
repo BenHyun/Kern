@@ -29,7 +29,26 @@ menu "Kern Configuration"
 
         config KERN_BOARD_GUITION_43
             bool "Guition JC4880P443C_I_W (480x800 MIPI DSI)"
+
+        config KERN_BOARD_GUITION_7
+            bool "Guition JC1060P470C_I_W_Y (1024x600 MIPI DSI)"
     endchoice
+
+    config KERN_GUITION_7_OLD_PANEL
+        bool "JC1060P470C_I_W_Y with the old panel"
+        depends on KERN_BOARD_GUITION_7
+        default n
+        help
+            Guition changed the glass of this board and the two need different
+            init sequences. Turn this on if the screen stays blank or garbled
+            with the default, which is for the new one.
+
+    config KERN_CAMERA_ROTATE_180
+        bool "Turn the camera picture by 180 degrees"
+        default n
+        help
+            For a camera that sits upside down in its case. The PPA turns the
+            picture while it scales it for the screen.
 
     config KERN_BOARD_NAME
         string
@@ -41,6 +60,7 @@ menu "Kern Configuration"
         default "wave_7b" if KERN_BOARD_WAVE_7B
         default "p4_pico" if KERN_BOARD_P4_PICO
         default "guition_43" if KERN_BOARD_GUITION_43
+        default "guition_7" if KERN_BOARD_GUITION_7
 
     config KERN_PBKDF2_HW_SHA
         bool "Drive PBKDF2-HMAC-SHA256 and -SHA512 on the P4 SHA accelerator"

@@ -502,6 +502,6 @@ direct_dependencies:
 - espressif/zlib
 - idf
 - lvgl/lvgl
-manifest_hash: 519126510496d85c4f99b0c31219c92bb307661c44647b526458e3e059088aea
+manifest_hash: a05e370a9c641a81f668a1ba6e0d9d17a84de978bfe089497e052ce5c8138e34
 target: esp32p4
 version: 3.0.0
