@@ -119,6 +119,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 27. **Share the board with Goldfish** ([`664bbeb`](https://github.com/BenHyun/Kern/commit/664bbeb8a1dff9b6bfcbd5724086d1de43be765f), on the `Guition_7_Dual` branch)<br>
     An optional build that has Kern and the 7-inch port of [Goldfish](https://github.com/BenHyun/goldfish) in one flash. Kern always starts first; after the calculator and the PIN it asks which of the two to use, and starts Goldfish for one start only. Unplugging the board leads back to Kern. Settings and stored files stay where they were, and updates from the SD card leave Goldfish alone. Without `sdkconfig.dual` the firmware is the same as before.<br>
     Main files: `main/core/dual_boot.c`, `main/pages/firmware_choice.c`, `partitions_dual.csv`, `scripts/bundle_dual.sh`
+28. **Let the update tests build without a project configuration** ([`9e5e82b`](https://github.com/BenHyun/Kern/commit/9e5e82b428923ae46a5226e2880af13cb0b974b9), on the `Guition_7_Dual` branch)<br>
+    The automatic tests of the update code stopped compiling with commit 27. Only the tests change, the firmware is the same.<br>
+    Main file: `main/core/test/stubs/sdkconfig.h`
 
 ---
 
