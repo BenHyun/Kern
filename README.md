@@ -2,7 +2,7 @@
 
 Firmware built from this fork of Kern, newest first. The source is on [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7), or for the newest on [`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard), and [the main page](https://github.com/BenHyun/Kern#what-this-fork-adds) explains every commit.
 
-**Newest: [kern-guition_7_v3-664bbeb.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1631_664bbeb/kern-guition_7_v3-664bbeb.zip)**, built 2026-12-29 16:31 KST from [`664bbeb`](https://github.com/BenHyun/Kern/commit/664bbeb8a1dff9b6bfcbd5724086d1de43be765f)
+**Newest: [kern-guition_7_v3-with-goldfish-0c12a3a.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1655_0c12a3a/kern-guition_7_v3-with-goldfish-0c12a3a.zip)**, built 2026-12-29 16:55 KST from [`0c12a3a`](https://github.com/BenHyun/Kern/commit/0c12a3add52be0338774305636561f68e4ad4804)
 
 > This is test firmware, not signed with the official release keys. All of it is based on Kern 0.0.23. Do not use it for wallets that hold real funds.
 
@@ -26,6 +26,17 @@ Firmware built from this fork of Kern, newest first. The source is on [`Guition_
 The part after the board name is the commit, so files of different builds cannot be mixed up. `SHA256SUMS` lists the checksum of every ZIP. The ZIPs hold what is needed for flashing. The debug files (`.elf`, `.map`) were left out to keep this branch small.
 
 ## Builds
+
+### Kern and Goldfish on one board
+
+- **Commit**: [`0c12a3a`](https://github.com/BenHyun/Kern/commit/0c12a3add52be0338774305636561f68e4ad4804) on `Guition_7_SmartCard`
+- **What it contains**: both in one ZIP: Kern starts first and asks which of the two to use. Each has a menu entry that switches to the other. With [Goldfish 89ce354](https://github.com/BenHyun/goldfish/commit/89ce35420f8360f7b7cb93f8b744d7fd1199b32a). Kern has everything from the builds below.
+- **Checked**: starting both and switching between them works on the 7-inch board. The smart card is not tried with a real card yet
+- **Build log**: [run 52476038383](https://github.com/BenHyun/Kern/actions/runs/52476038383), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3-with-goldfish` | 2026-12-29 16:55 | 3.9 MB | [kern-guition_7_v3-with-goldfish-0c12a3a.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1655_0c12a3a/kern-guition_7_v3-with-goldfish-0c12a3a.zip) |
 
 ### Same features as `91a9fce`
 

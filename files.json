@@ -470,5 +470,16 @@
    "version": "0.0.23",
    "idf": "v6.1.1"
   }
+ ],
+ "52476038383": [
+  {
+   "board": "guition_7_v3-with-goldfish",
+   "path": "2026-12-29_1655_0c12a3a/kern-guition_7_v3-with-goldfish-0c12a3a.zip",
+   "built": "2026-12-29T07:55:23+00:00",
+   "size": 3927485,
+   "sha256": "3593046c13fc52108f1d8d7ad3e98521e8a3b16ecfc4dcd2eeab89d1395f4f70",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
  ]
 }
