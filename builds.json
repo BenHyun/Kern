@@ -1,6 +1,15 @@
 {
  "builds": [
   {
+   "run": 52446981592,
+   "commit": "91a9fce217d85d789c252bc2b0d5e75765886dbe",
+   "branch": "Guition_7_SmartCard",
+   "folder": "2026-12-29_1317_91a9fce",
+   "title": "QR codes punched as dents in metal",
+   "description": "reads a SeedQR punched as dents in a steel plate, not only one drawn as dark dots. Has everything from the builds below.",
+   "checked": "reading a punched 21x21 QR code works on the 7-inch board. Punched codes of 25x25 and 29x29 are only tried with drawn pictures. The smart card and the calculator are not tried on a board yet"
+  },
+  {
    "run": 52439975530,
    "commit": "f120a93c234ef9661a84115eb60efbbcf2a9d2dd",
    "branch": "Guition_7_SmartCard",
