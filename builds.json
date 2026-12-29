@@ -1,6 +1,15 @@
 {
  "builds": [
   {
+   "run": 52472643560,
+   "commit": "664bbeb8a1dff9b6bfcbd5724086d1de43be765f",
+   "branch": "Guition_7_Dual",
+   "folder": "2026-12-29_1631_664bbeb",
+   "title": "Same features as `91a9fce`",
+   "description": "Kern alone, from the source that can also be built to share the board with Goldfish. Nothing differs from `91a9fce` in use. Has everything from the builds below.",
+   "checked": "works on the 7-inch board. The smart card is not tried with a real card yet"
+  },
+  {
    "run": 52446981592,
    "commit": "91a9fce217d85d789c252bc2b0d5e75765886dbe",
    "branch": "Guition_7_SmartCard",

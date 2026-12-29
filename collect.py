@@ -15,6 +15,8 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "BenHyun/Kern")
 URL = f"https://github.com/{REPO}"
 KST = timezone(timedelta(hours=9))
 DEBUG_FILES = (".elf", ".map")
+# Artifact names of the workflow that is started by hand.
+BY_HAND = {"kern-guition-7": "guition_7_v3"}
 
 
 def api(path):
@@ -32,7 +34,7 @@ def app_info(bundle):
 
 
 def fetch(build, artifact):
-    board = artifact["name"].removeprefix("firmware-")
+    board = BY_HAND.get(artifact["name"]) or artifact["name"].removeprefix("firmware-")
     data = api(f"actions/artifacts/{artifact['id']}/zip")
     digest = "sha256:" + hashlib.sha256(data).hexdigest()
     if digest != artifact["digest"]:
@@ -98,7 +100,7 @@ def main():
             found = json.loads(api(f"actions/runs/{key}/artifacts?per_page=100"))
             known[key] = sorted(
                 (fetch(build, a) for a in found["artifacts"]
-                 if a["name"].startswith("firmware-")), key=lambda f: f["board"])
+                 if a["name"].startswith("firmware-") or a["name"] in BY_HAND), key=lambda f: f["board"])
             if not known[key]:
                 raise SystemExit(f"run {key} has no firmware")
         build["files"] = known[key]
