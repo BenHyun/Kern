@@ -23,7 +23,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 | One-by-one dice check, metal plates, blank plate backup | Only in the simulator and automatic tests |
 | Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
 | Calculator cover ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only in the simulator and automatic tests |
-| Kern and Goldfish on one board ([`Guition_7_Dual`](https://github.com/BenHyun/Kern/tree/Guition_7_Dual) branch) | Only in the simulator and automatic tests |
+| Kern and Goldfish on one board ([`Guition_7_Dual`](https://github.com/BenHyun/Kern/tree/Guition_7_Dual) branch) | On the board, except the menu entry of commit 29 |
 
 To build one yourself, open [Build firmware](https://github.com/BenHyun/Kern/actions/workflows/build-firmware.yml), choose **Run workflow** and what to build: Kern, Goldfish, or both in one ZIP. The ZIP is at the bottom of the finished run.
 
@@ -122,6 +122,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 28. **Let the update tests build without a project configuration** ([`9e5e82b`](https://github.com/BenHyun/Kern/commit/9e5e82b428923ae46a5226e2880af13cb0b974b9), on the `Guition_7_Dual` branch)<br>
     The automatic tests of the update code stopped compiling with commit 27. Only the tests change, the firmware is the same.<br>
     Main file: `main/core/test/stubs/sdkconfig.h`
+29. **Offer Goldfish on the first menu too** ([`0c12a3a`](https://github.com/BenHyun/Kern/commit/0c12a3add52be0338774305636561f68e4ad4804), on the `Guition_7_Dual` branch)<br>
+    Adds **Switch to Goldfish** to Kern's first menu, the counterpart of **Switch to Kern** in Goldfish. It asks, then restarts. Neither is shown in the builds that have only one of the two.<br>
+    Main files: `main/pages/login/login.c`, `main/pages/firmware_choice.c`
 
 ---
 
