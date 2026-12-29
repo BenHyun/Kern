@@ -319,6 +319,7 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/load_mnemonic/load_menu.c
     ${APP_PAGES_DIR}/load_mnemonic/load_storage.c
     ${APP_PAGES_DIR}/load_mnemonic/manual_input.c
+    ${APP_PAGES_DIR}/load_mnemonic/plate_photo.c
     ${APP_PAGES_DIR}/load_mnemonic/plate_scan.c
     ${APP_PAGES_DIR}/load_mnemonic/word_numbers_input.c
     # New mnemonic

@@ -123,15 +123,22 @@ static void smooth(blob_grid_t *g, int radius) {
   }
 }
 
-void blob_grid_fold(blob_grid_t *g, const uint8_t *frame, int radius) {
+void blob_grid_fold(blob_grid_t *g, const uint8_t *frame, int radius,
+                    bool dark) {
   int pixels = g->size * g->size;
   memcpy(g->gray, frame, (size_t)pixels);
   smooth(g, radius);
   for (int i = 0; i < pixels; i++) {
-    int around = g->gray[i], off = 400 * abs(frame[i] - around) / (around + 1);
-    g->gray[i] = (uint8_t)(255 - (off < 255 ? off : 255));
+    int around = g->gray[i], off = 400 * (frame[i] - around) / (around + 1);
+    off = dark ? 128 + off / 2 : 255 - abs(off);
+    g->gray[i] = (uint8_t)(off < 0 ? 0 : off > 255 ? 255 : off);
   }
   smooth(g, radius / 3);
+  // Bright scratches have had their say in the means, and drop out here.
+  for (int i = 0; dark && i < pixels; i++) {
+    int level = 2 * g->gray[i];
+    g->gray[i] = (uint8_t)(level < 255 ? level : 255);
+  }
 }
 
 void blob_grid_fill_holes(blob_grid_t *g) {

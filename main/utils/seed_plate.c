@@ -36,10 +36,27 @@
 // What a mark has to add over the plate's own dots, as a share of that circle
 #define MIN_MARK 0.08f
 
+// For comparing the places of a blank plate with its guide dots
+#define LOOK 11         // Samples a side of what a dot looks like
+#define LOOK_STEP 0.07f // Of a step of the grid
+#define LOOK_SHIFT 5    // Samples: how far off its place a dot may be
+#define LOOK_BLOCK (LOOK + 2 * LOOK_SHIFT)
+#define LOOKS 6
+#define LOOK_CELLS (BITS + 3) // With the guide dots, and one around
+
+typedef struct {
+  float looks[LOOKS][LOOK][LOOK];
+  float sums[LOOKS][LOOK][LOOK];
+  float block[LOOK_BLOCK][LOOK_BLOCK], sorted[LOOK_BLOCK * LOOK_BLOCK];
+  float like[LOOK_CELLS][LOOK_CELLS], contrast[LOOK_CELLS][LOOK_CELLS];
+  int8_t off[LOOK_CELLS][LOOK_CELLS][2]; // Of the likeness, in samples
+} looks_t;
+
 typedef struct {
   blob_grid_t grid;
   uint8_t cells[CELLS][CELLS];
   float size[MAX_ROWS][COLUMNS];
+  looks_t looks;
 } work_t;
 
 // --- Squares -------------------------------------------------------------
@@ -396,6 +413,12 @@ static bool can_turn(const seed_plate_t *plate, int turns) {
 #define OFF_PLACE 0.42f // Of a step
 #define MIN_GAP 0.12f   // Of a guide dot: less is too blurred to tell
 #define MAX_LOST 1
+#define SAME 0.2f  // Of a step
+#define NOISE 1.5f // Gray levels
+#define LEAST_LIKE 0.15f
+#define SURELY_LIKE 0.65f
+#define MIN_LOOK_GAP 0.06f
+#define UNSURE_LIKE 0.09f
 #define EDGE 0.7f // Of a peak
 #define MIN_PEAK 6
 #define MAX_PEAKS 220
@@ -691,41 +714,284 @@ static float keep_marks(blob_grid_t *g, seed_plate_t *plate) {
   return gap / typical;
 }
 
+static bool same_grid(const seed_plate_t *a, const seed_plate_t *b) {
+  float x0, y0, x1, y1, step_x, step_y;
+  for (int k = 0; k < 4; k++) { // At the corners
+    float c = k % 2 ? GUIDE_DOTS_SIDE - 1 : 0,
+          r = k / 2 * (GUIDE_DOTS_SIDE - 1);
+    to_frame(a, c, r, &x0, &y0);
+    to_frame(b, c, r, &x1, &y1);
+    to_frame(b, c + 1, r, &step_x, &step_y);
+    if (hypotf(x0 - x1, y0 - y1) > SAME * hypotf(step_x - x1, step_y - y1))
+      return false;
+  }
+  return true;
+}
+
 // Where two readings of the same grid differ, neither is sure.
 static void compare_readings(seed_plate_t *a, seed_plate_t *b) {
-  float x0, y0, x1, y1, step_x, step_y;
-  for (int k = 0; k < 2; k++) { // The corner, then the far end of the top
-    float c = k ? GUIDE_DOTS_SIDE - 1 : 0;
-    to_frame(a, c, 0, &x0, &y0);
-    to_frame(b, c, 0, &x1, &y1);
-    to_frame(b, c + 1, 0, &step_x, &step_y);
-    if (hypotf(x0 - x1, y0 - y1) > 0.5f * hypotf(step_x - x1, step_y - y1))
-      return;
-  }
+  if (!same_grid(a, b))
+    return;
   for (int r = 1; r < GUIDE_DOTS_SIDE; r++)
     for (int c = 1; c < GUIDE_DOTS_SIDE; c++)
       if (a->marked[r][c] != b->marked[r][c])
         a->uncertain[r][c] = b->uncertain[r][c] = true;
 }
 
-static bool find_blank(work_t *w, seed_plate_t *plate, int peak_radius,
-                       float *gap) {
-  if (!(peak_radius ? find_peaks(&w->grid, peak_radius, NULL)
-                    : find_round_dots(&w->grid)))
-    return false;
+// Starts from where the plate was `placed`, or finds it if that is NULL.
+static bool find_guided_grid(work_t *w, seed_plate_t *plate,
+                             const seed_plate_t *placed) {
   secure_memzero(plate, sizeof(*plate));
   plate->blank = true;
   plate->height = plate->width = GUIDE_DOTS_SIDE;
-  if (!guide_dots_find(&w->grid, plate->to_frame))
+  if (placed)
+    memcpy(plate->to_frame, placed->to_frame, sizeof(plate->to_frame));
+  else if (!guide_dots_find(&w->grid, plate->to_frame))
     return false;
   for (int depth = 1; depth < GUIDE_DOTS_SIDE; depth++)
     refine_grid(&w->grid, plate, depth);
-  if (peak_radius && !find_peaks(&w->grid, peak_radius, plate))
-    return false;
-  if (peak_radius && (*gap = keep_marks(&w->grid, plate)) <= 0)
-    return false;
-  return place_dots(w, plate, peak_radius ? FAINT_PEAK : FAINT) &&
-         find_guided_turns(plate);
+  return true;
+}
+
+// From dots with an outline
+static bool find_outlined(work_t *w, seed_plate_t *plate) {
+  return find_round_dots(&w->grid) && find_guided_grid(w, plate, NULL) &&
+         place_dots(w, plate, FAINT) && find_guided_turns(plate);
+}
+
+// --- Looks: what is at each place, compared with the guide dots
+
+static void to_unit(float *look) {
+  float mean = 0, sum = 0;
+  for (int i = 0; i < LOOK * LOOK; i++)
+    mean += look[i] / (LOOK * LOOK);
+  for (int i = 0; i < LOOK * LOOK; i++) {
+    look[i] -= mean;
+    sum += look[i] * look[i];
+  }
+  float scale = sum > 0 ? 1.0f / sqrtf(sum) : 0;
+  for (int i = 0; i < LOOK * LOOK; i++)
+    look[i] *= scale;
+}
+
+// Samples what is around a place. What shines, as scratches do, is cut down to
+// the level of the plate. Returns false if it is out of the frame.
+static bool take_block(looks_t *k, const uint8_t *gray, int size,
+                       const seed_plate_t *plate, int column, int row) {
+  float *to = (float *)k->block;
+  for (int y = 0; y < LOOK_BLOCK; y++) {
+    for (int x = 0; x < LOOK_BLOCK; x++) {
+      float px, py;
+      to_frame(plate, (float)column + (float)(x - LOOK_BLOCK / 2) * LOOK_STEP,
+               (float)row + (float)(y - LOOK_BLOCK / 2) * LOOK_STEP, &px, &py);
+      if (!(px >= 0 && py >= 0 && px < (float)(size - 1) &&
+            py < (float)(size - 1)))
+        return false;
+      int ix = (int)px, iy = (int)py;
+      float u = px - (float)ix, v = py - (float)iy;
+      const uint8_t *p = &gray[iy * size + ix];
+      *to++ = ((float)p[0] * (1 - u) + (float)p[1] * u) * (1 - v) +
+              ((float)p[size] * (1 - u) + (float)p[size + 1] * u) * v;
+    }
+  }
+  const int n = LOOK_BLOCK * LOOK_BLOCK;
+  memcpy(k->sorted, k->block, sizeof(k->sorted));
+  qsort(k->sorted, (size_t)n, sizeof(float), compare_sizes);
+  float middle = k->sorted[n / 2];
+  float limit = middle + 0.15f * (middle - k->sorted[n / 50]);
+  for (int i = 0; i < n; i++)
+    ((float *)k->block)[i] = fminf(((float *)k->block)[i], limit);
+  return true;
+}
+
+// How much the block is like one of the looks, up to 1, and where in it.
+static float best_look(const looks_t *k, uint32_t looks, int *at_x, int *at_y,
+                       float *contrast) {
+  float best = -1;
+  for (int sy = 0; sy <= 2 * LOOK_SHIFT; sy++) {
+    for (int sx = 0; sx <= 2 * LOOK_SHIFT; sx++) {
+      float sum = 0, squares = 0, with[LOOKS] = {0};
+      for (int y = 0; y < LOOK; y++) {
+        const float *line = &k->block[sy + y][sx];
+        for (int x = 0; x < LOOK; x++) {
+          sum += line[x];
+          squares += line[x] * line[x];
+        }
+        for (int i = 0; i < LOOKS; i++) {
+          if (!(looks >> i & 1))
+            continue;
+          const float *look = k->looks[i][y];
+          for (int x = 0; x < LOOK; x++)
+            with[i] += line[x] * look[x];
+        }
+      }
+      float spread = squares - sum * sum / (LOOK * LOOK);
+      spread = sqrtf(fmaxf(spread, 0.001f));
+      for (int i = 0; i < LOOKS; i++) {
+        // Noise looks like anything: a little contrast is needed.
+        float like = with[i] / (spread + LOOK * NOISE);
+        if (looks >> i & 1 && like > best) {
+          best = like;
+          *at_x = sx;
+          *at_y = sy;
+          *contrast = spread / LOOK;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+// Compares every place with round dark dots, and with what the guide dots in
+// the four parts of the two lines look like. Sets the marks of a plate whose
+// grid was found. Returns how clearly they differ from the rest, 0 if they are
+// no marks. If `forced`, sets them anyway, with more of them uncertain, and the
+// guide dots that are not there too.
+static float judge_looks(looks_t *k, const uint8_t *gray, int size,
+                         seed_plate_t *plate, bool forced) {
+  const int n = GUIDE_DOTS_SIDE;
+  memset(k, 0, sizeof(*k));
+  for (int y = 0; y < LOOK; y++) {
+    for (int x = 0; x < LOOK; x++) {
+      float d =
+          LOOK_STEP * hypotf((float)(x - LOOK / 2), (float)(y - LOOK / 2));
+      k->looks[0][y][x] = fminf(fmaxf((d - 0.24f) / 0.12f, -1.0f), 0.0f);
+      k->looks[LOOKS - 1][y][x] =
+          fminf(fmaxf((d - 0.28f) / 0.12f, -1.0f), 0.0f);
+    }
+  }
+  to_unit((float *)k->looks[0]);
+  to_unit((float *)k->looks[LOOKS - 1]);
+  const uint32_t round = 1u | 1u << (LOOKS - 1), all = (1u << LOOKS) - 1;
+  int x = 0, y = 0;
+  for (int i = 0; i < 2 * n - 1; i++) {
+    int c = i < n ? i : 0, r = i < n ? 0 : i - n + 1;
+    float contrast;
+    if (!take_block(k, gray, size, plate, c, r)) {
+      if (forced)
+        continue;
+      return 0;
+    }
+    float like = best_look(k, round, &x, &y, &contrast);
+    float *sum = (float *)k->sums[1 + (r ? 2 + (r > n / 2) : c > n / 2)];
+    float *look = k->sorted; // As long as it is not in use
+    for (int j = 0; j < LOOK * LOOK; j++)
+      look[j] = k->block[y + j / LOOK][x + j % LOOK];
+    to_unit(look);
+    for (int j = 0; j < LOOK * LOOK; j++)
+      sum[j] += fmaxf(like, 0) * look[j];
+  }
+  for (int i = 1; i < LOOKS - 1; i++) {
+    memcpy(k->looks[i], k->sums[i], sizeof(k->looks[i]));
+    to_unit((float *)k->looks[i]);
+  }
+  for (int r = 0; r < LOOK_CELLS; r++)
+    for (int c = 0; c < LOOK_CELLS; c++)
+      if (take_block(k, gray, size, plate, c - 1, r - 1)) {
+        k->like[r][c] = best_look(k, all, &x, &y, &k->contrast[r][c]);
+        k->off[r][c][0] = (int8_t)(x - LOOK_SHIFT);
+        k->off[r][c][1] = (int8_t)(y - LOOK_SHIFT);
+      }
+
+  // A mark is also about as strong as those near it.
+  float *weak = k->sorted;
+  for (int r = 0; r < LOOK_CELLS; r++) {
+    for (int c = 0; c < LOOK_CELLS; c++) {
+      float sum = 0, weights = 0;
+      for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= n; j++) {
+          if ((i == r && j == c) ||
+              (i > 1 && j > 1 && k->like[i][j] < SURELY_LIKE))
+            continue;
+          float weight =
+              1.0f / (float)(1 + (i - r) * (i - r) + (j - c) * (j - c));
+          sum += weight * weight * k->contrast[i][j];
+          weights += weight * weight;
+        }
+      }
+      weak[r * LOOK_CELLS + c] =
+          fminf(1.0f, k->contrast[r][c] * weights / (0.6f * sum + 0.001f));
+    }
+  }
+  for (int i = 0; i < LOOK_CELLS * LOOK_CELLS; i++)
+    ((float *)k->like)[i] = fmaxf(((float *)k->like)[i] * weak[i], 0);
+
+  int count = 0, missing = 0, beside[4] = {0}, marks = 0;
+  float *levels = k->sorted;
+  levels[count++] = LEAST_LIKE;
+  levels[count++] = SURELY_LIKE;
+  for (int r = 2; r <= n; r++)
+    for (int c = 2; c <= n; c++)
+      if (k->like[r][c] > LEAST_LIKE && k->like[r][c] < SURELY_LIKE)
+        levels[count++] = k->like[r][c];
+  qsort(levels, (size_t)count, sizeof(float), compare_sizes);
+  float gap = 0, limit = 0;
+  for (int i = 1; i < count; i++) {
+    if (levels[i] - levels[i - 1] > gap) {
+      gap = levels[i] - levels[i - 1];
+      limit = 0.5f * (levels[i] + levels[i - 1]);
+    }
+  }
+  // Rows of marks beyond the grid: the edge of a plate is less like dots.
+  for (int i = 1; i <= n; i++) {
+    missing += (k->like[1][i] < limit) + (i > 1 && k->like[i][1] < limit);
+    beside[0] += k->like[0][i] > SURELY_LIKE;
+    beside[1] += k->like[n + 1][i] > SURELY_LIKE;
+    beside[2] += k->like[i][0] > SURELY_LIKE;
+    beside[3] += k->like[i][n + 1] > SURELY_LIKE;
+  }
+  bool sure = missing <= MAX_LOST && gap >= MIN_LOOK_GAP;
+  for (int i = 0; i < 4; i++)
+    sure = sure && beside[i] < MAX_BESIDE;
+  if (!sure && !forced)
+    return 0;
+  float unsure = sure ? UNSURE_LIKE : 0.15f;
+  if (!sure)
+    limit = 0.4f;
+  for (int r = 0; r < n; r++) {
+    for (int c = 0; c < n; c++) {
+      float like = k->like[r + 1][c + 1];
+      bool guide = r == 0 || c == 0;
+      plate->marked[r][c] = like > limit || guide;
+      plate->uncertain[r][c] =
+          guide ? forced && like < limit : fabsf(like - limit) < unsure;
+      marks += plate->marked[r][c];
+    }
+  }
+  return marks < BLANK_MAX_MARKS && find_guided_turns(plate) ? gap : 0;
+}
+
+// Moves a grid placed by hand onto the dots that were judged to be there.
+static bool settle_grid(const looks_t *k, seed_plate_t *plate) {
+  const int n = GUIDE_DOTS_SIDE;
+  grid_point_t from[GUIDE_DOTS_SIDE * GUIDE_DOTS_SIDE],
+      to[GUIDE_DOTS_SIDE * GUIDE_DOTS_SIDE];
+  grid_map_t map;
+  float x0, y0;
+  int count = 0;
+  to_frame(plate, 0, 0, &x0, &y0);
+  for (int r = 0; r < n; r++) {
+    for (int c = 0; c < n; c++) {
+      if (k->like[r + 1][c + 1] < SURELY_LIKE)
+        continue;
+      const int8_t *off = k->off[r + 1][c + 1];
+      float x, y;
+      to_frame(plate, (float)c + LOOK_STEP * (float)off[0],
+               (float)r + LOOK_STEP * (float)off[1], &x, &y);
+      from[count] = (grid_point_t){(float)c, (float)r};
+      to[count++] = (grid_point_t){x - x0, y - y0};
+    }
+  }
+  bool ok = count >= 2 * n - 3 && grid_map_fit(from, to, count, &map);
+  for (int c = 0; ok && c < 3; c++) {
+    float last = c < 2 ? map.m[6 + c] : 1.0f;
+    plate->to_frame[c] = map.m[c] + x0 * last;
+    plate->to_frame[3 + c] = map.m[3 + c] + y0 * last;
+    plate->to_frame[6 + c] = last;
+  }
+  secure_memzero(from, sizeof(from));
+  secure_memzero(to, sizeof(to));
+  return ok;
 }
 
 static int count_doubts(const seed_plate_t *plate) {
@@ -736,7 +1002,8 @@ static int count_doubts(const seed_plate_t *plate) {
   return n;
 }
 
-static bool detect_blank(const uint8_t *gray, int size, seed_plate_t *plate) {
+static bool detect_blank(const uint8_t *gray, int size,
+                         const seed_plate_t *placed, seed_plate_t *plate) {
   work_t *w = PLATE_MALLOC(sizeof(*w));
   if (!w)
     return false;
@@ -751,16 +1018,17 @@ static bool detect_blank(const uint8_t *gray, int size, seed_plate_t *plate) {
   int fewest = -1;
   seed_plate_t found = {0};
   if (blob_grid_init(&w->grid, size)) {
-    for (size_t i = 0; i < sizeof(levels) / sizeof(levels[0]) && fewest != 0;
+    for (size_t i = 0;
+         i < sizeof(levels) / sizeof(levels[0]) && fewest != 0 && !placed;
          i++) {
       memcpy(w->grid.gray, gray, (size_t)size * (size_t)size);
       if (levels[i].fold)
-        blob_grid_fold(&w->grid, gray, size / 66);
+        blob_grid_fold(&w->grid, gray, size / 66, false);
       blob_grid_threshold(&w->grid, levels[i].ratio, levels[i].bright);
       bool here = false;
       for (int k = 0; k < 3 && !here; k++) {
         blob_grid_erode(&w->grid);
-        here = find_blank(w, &found, 0, NULL);
+        here = find_outlined(w, &found);
       }
       if (!here)
         continue;
@@ -772,33 +1040,82 @@ static bool detect_blank(const uint8_t *gray, int size, seed_plate_t *plate) {
         *plate = found;
       }
     }
-    // One pixel out of this many of a side for the size of a dot. The clearest
-    // of them counts, if there was nothing without doubts so far.
+    // One pixel out of this many of a side for the size of a dot
     static const int PARTS[] = {45, 66, 100, 140};
+    seed_plate_t judged = {0}; // The last grid whose looks were judged
     float clearest = 0;
-    bool outlined = fewest == 0;
-    for (size_t i = 0; i < sizeof(PARTS) / sizeof(PARTS[0]) && !outlined; i++) {
-      int radius = size / PARTS[i];
-      float gap = 0;
-      if (radius < 1)
-        break;
-      blob_grid_fold(&w->grid, gray, radius);
-      if (!find_blank(w, &found, radius, &gap))
-        continue;
-      if (clearest > 0)
-        compare_readings(&found, plate);
-      if (gap > clearest) {
-        clearest = gap;
-        fewest = count_doubts(&found);
-        *plate = found;
+    if (fewest >= 0) {
+      judged = *plate;
+      clearest = 3.0f * judge_looks(&w->looks, gray, size, &judged, false);
+      if (clearest > 0) {
+        compare_readings(&judged, plate);
+        fewest = count_doubts(&judged);
+        *plate = judged;
       }
     }
+    for (size_t i = 0; i < 2 * sizeof(PARTS) / sizeof(PARTS[0]) && fewest != 0;
+         i++) {
+      int radius = size / PARTS[i / 2];
+      if (radius < 1)
+        break;
+      blob_grid_fold(&w->grid, gray, radius, i % 2 == 0);
+      if (!find_peaks(&w->grid, radius, placed) ||
+          !find_guided_grid(w, &found, placed))
+        continue;
+      for (int way = 0; way < 2; way++) {
+        float gap = 0;
+        if (way == 0) {
+          if (judged.blank && same_grid(&judged, &found))
+            continue;
+          judged = found;
+          gap = judge_looks(&w->looks, gray, size, &judged, false);
+        } else if (find_peaks(&w->grid, radius, &found)) {
+          gap = keep_marks(&w->grid, &found);
+          if (gap > 0 &&
+              !(place_dots(w, &found, FAINT_PEAK) && find_guided_turns(&found)))
+            gap = 0;
+        }
+        seed_plate_t *here = way ? &found : &judged;
+        if (gap <= 0)
+          continue;
+        // Scratches can stand out like marks, but do not look like them.
+        if (way == 0)
+          gap *= 3.0f;
+        if (clearest > 0 && fminf(gap, clearest) > 0.4f * fmaxf(gap, clearest))
+          compare_readings(here, plate);
+        if (gap > clearest) {
+          clearest = gap;
+          fewest = count_doubts(here);
+          *plate = *here;
+        }
+      }
+    }
+    if (fewest < 0 && placed) {
+      *plate = *placed;
+      judge_looks(&w->looks, gray, size, plate, true);
+      for (int i = 0; i < 2 && settle_grid(&w->looks, plate); i++)
+        judge_looks(&w->looks, gray, size, plate, true);
+      fewest = count_doubts(plate);
+    }
+    if (fewest < 0) // Not readable, but this may be where it is
+      memcpy(plate->to_frame, judged.to_frame, sizeof(plate->to_frame));
+    plate->blank = judged.blank || fewest >= 0;
+    secure_memzero(&judged, sizeof(judged));
     blob_grid_free(&w->grid);
   }
   secure_memzero(&found, sizeof(found));
   secure_memzero(w, sizeof(*w));
   free(w);
   return fewest >= 0;
+}
+
+// The corner of the guide dots is at 0, 0.
+static void set_guided(seed_plate_t *plate) {
+  plate->blank = true;
+  plate->height = plate->width = GUIDE_DOTS_SIDE;
+  plate->guided_turns = 1;
+  for (int i = 0; i < GUIDE_DOTS_SIDE; i++)
+    plate->marked[0][i] = plate->marked[i][0] = true;
 }
 
 static void select_upright(seed_plate_t *plate) {
@@ -833,12 +1150,59 @@ bool seed_plate_detect_blank(const uint8_t *gray, int size,
                              seed_plate_t *plate) {
   if (!gray || !plate || size < 1)
     return false;
-  bool found = detect_blank(gray, size, plate);
-  if (found)
-    select_upright(plate);
+  secure_memzero(plate, sizeof(*plate));
+  bool found = detect_blank(gray, size, NULL, plate);
+  if (!found) {
+    if (!plate->blank)
+      return false;
+    float guess[9];
+    memcpy(guess, plate->to_frame, sizeof(guess));
+    secure_memzero(plate, sizeof(*plate));
+    set_guided(plate);
+    memcpy(plate->to_frame, guess, sizeof(guess));
+  }
+  select_upright(plate);
+  return found;
+}
+
+bool seed_plate_read_blank_at(const uint8_t *gray, int size,
+                              const float corners[4][2], seed_plate_t *plate) {
+  if (!gray || !corners || !plate || size < 1)
+    return false;
+  const float end = GUIDE_DOTS_SIDE - 1;
+  // The diagonals meet in the middle, seen from any side.
+  const float *a = corners[0], *b = corners[1], *c = corners[2],
+              *d = corners[3];
+  float ux = c[0] - a[0], uy = c[1] - a[1], vx = d[0] - b[0], vy = d[1] - b[1];
+  float cross = ux * vy - uy * vx;
+  if (fabsf(cross) < 1.0f)
+    return false;
+  float t = ((b[0] - a[0]) * vy - (b[1] - a[1]) * vx) / cross;
+  const grid_point_t from[5] = {
+      {0, 0}, {end, 0}, {end, end}, {0, end}, {end / 2, end / 2}};
+  grid_point_t to[5] = {{0, 0},
+                        {b[0] - a[0], b[1] - a[1]},
+                        {c[0] - a[0], c[1] - a[1]},
+                        {d[0] - a[0], d[1] - a[1]},
+                        {t * ux, t * uy}};
+  grid_map_t map;
+  if (!(t > 0.1f && t < 0.9f) || !grid_map_fit(from, to, 5, &map))
+    return false;
+  seed_plate_t placed = {0};
+  set_guided(&placed);
+  for (int i = 0; i < 3; i++) {
+    float last = i < 2 ? map.m[6 + i] : 1.0f;
+    placed.to_frame[i] = map.m[i] + a[0] * last;
+    placed.to_frame[3 + i] = map.m[3 + i] + a[1] * last;
+    placed.to_frame[6 + i] = last;
+  }
+  secure_memzero(plate, sizeof(*plate));
+  bool ok = detect_blank(gray, size, &placed, plate);
+  if (ok)
+    seed_plate_read(plate, 0);
   else
     secure_memzero(plate, sizeof(*plate));
-  return found;
+  return ok;
 }
 
 // Selects reading number `wanted`, or counts them all if it is negative.
@@ -920,4 +1284,10 @@ void seed_plate_position(const seed_plate_t *plate, float column, float row,
                          float *x, float *y) {
   find_square(plate, &column, &row);
   to_frame(plate, column, row, x, y);
+}
+
+bool seed_plate_guide_missing(const seed_plate_t *plate, int column, int row) {
+  float c = (float)column, r = (float)row;
+  find_square(plate, &c, &r);
+  return plate->uncertain[(int)r][(int)c];
 }

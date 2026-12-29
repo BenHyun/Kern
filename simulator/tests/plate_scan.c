@@ -120,6 +120,37 @@ static void expect_editor(const char *mnemonic) {
   free(edited);
 }
 
+/* The picture on the photo page */
+static lv_area_t picture(void) {
+  lv_obj_t *image = find(lv_screen_active(), &lv_image_class, NULL);
+  assert(image);
+  lv_area_t area;
+  lv_obj_get_coords(image, &area);
+  return area;
+}
+
+/* Column and row of a blank plate, from 0 */
+static void tap_place(int column, int row) {
+  lv_area_t area = picture();
+  int32_t side = lv_area_get_width(&area);
+  tap(area.x1 + (column + 2) * side / 14, area.y1 + (row + 2) * side / 14);
+}
+
+/* From and to in thousandths of the picture */
+static void drag(int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
+  lv_area_t area = picture();
+  int32_t side = lv_area_get_width(&area);
+  for (int i = 0; i <= 10; i++) {
+    touch_point =
+        (lv_point_t){area.x1 + (x0 * (10 - i) + x1 * i) * side / 10000,
+                     area.y1 + (y0 * (10 - i) + y1 * i) * side / 10000};
+    touching = true;
+    run_timers(40);
+  }
+  touching = false;
+  run_timers(80);
+}
+
 int main(int argc, char *argv[]) {
   assert(argc == 4);
   const char *fixtures = argv[1];
@@ -232,6 +263,69 @@ int main(int argc, char *argv[]) {
     mnemonic_editor_page_destroy();
     plate_scan_page_destroy();
   }
+
+  /* Dots are added and removed on the photo. */
+  show_plate(fixtures, "blank_12");
+  plate_scan_page_create(lv_screen_active(), true, returned, returned);
+  capture_titled("Blank Plate");
+  wait_for("12 words");
+  click("Photo");
+  SHOT("photo");
+  assert(label("Move grid"));
+  tap_place(11, 11);
+  assert(!label("12: yellow"));
+  SHOT("photo_changed");
+  click(LV_SYMBOL_OK);
+  assert(!label("Move grid"));
+  assert(label("Not 12 words alone: is there a plate 2?"));
+  click("Photo");
+  tap_place(11, 11);
+  assert(label("12: yellow"));
+  /* The grid can be moved, or left as it was. */
+  click("Move grid");
+  SHOT("photo_move");
+  assert(label("Read"));
+  click(LV_SYMBOL_LEFT);
+  click("Move grid");
+  click("Read");
+  for (int i = 0; i < 1000 && (label("Reading...") || !label("Move grid")); i++)
+    run_timers(10);
+  click(LV_SYMBOL_OK);
+  click("Check rows");
+  check_rows(WORDS_12, 12, 1);
+  click("Yes");
+  expect_editor(WORDS_12);
+  mnemonic_editor_page_destroy();
+  plate_scan_page_destroy();
+
+  /* Guide dots are missing: the user shows where the plate is. */
+  show_plate(fixtures, "blank_12_gaps");
+  plate_scan_page_create(lv_screen_active(), true, returned, returned);
+  capture_titled("Blank Plate");
+  wait_for("Read");
+  SHOT("photo_unread");
+  /* Another photo instead */
+  click(LV_SYMBOL_LEFT);
+  wait_for("Blank Plate");
+  take_photo();
+  wait_for("Read");
+  drag(150, 150, 194, 238);
+  drag(850, 150, 784, 190);
+  drag(850, 850, 852, 783);
+  drag(150, 850, 238, 844);
+  SHOT("photo_placed");
+  click("Read");
+  wait_for("Move grid");
+  SHOT("photo_gaps");
+  click(LV_SYMBOL_OK);
+  wait_for("12 words");
+  click("Check rows");
+  check_rows(WORDS_12, 12, 1);
+  click("Yes");
+  expect_editor(WORDS_12);
+  mnemonic_editor_page_destroy();
+  plate_scan_page_destroy();
+  assert(returns == 0);
 
   /* 24 words take two, in whichever order. */
   for (int swapped = 0; swapped < 2; swapped++) {

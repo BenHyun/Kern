@@ -43,8 +43,10 @@ void blob_grid_threshold(blob_grid_t *g, float ratio, bool bright);
 
 // Takes `frame` with what is darker and what is brighter than its surroundings,
 // up to `radius` pixels away, both made dark and smoothed, so that the shaded
-// and the shining side of a dent become one. Uses the mask.
-void blob_grid_fold(blob_grid_t *g, const uint8_t *frame, int radius);
+// and the shining side of a dent become one. With `dark`, only what is darker
+// stays, less what shines right beside it. Uses the mask.
+void blob_grid_fold(blob_grid_t *g, const uint8_t *frame, int radius,
+                    bool dark);
 
 // Masks holes in what is masked, up to BLOB_GRID_QUEUE pixels large. Comes
 // before the first erosion.

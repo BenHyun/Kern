@@ -40,9 +40,18 @@ bool seed_plate_detect(const uint8_t *gray, int size, seed_plate_t *plate);
 
 // The same for a plate that has no squares, only dots: 13 along the top and 13
 // along the left side, which all plates have, and the marks of 12 words within.
-// All of the 25 must be in view.
+// All of the 25 must be in view. If it returns false, plate->blank says whether
+// there is a guess of where the plate is, for seed_plate_position() to tell.
 bool seed_plate_detect_blank(const uint8_t *gray, int size,
                              seed_plate_t *plate);
+
+// The same once a person has shown where the plate is. `corners` are where the
+// row and the column of guide dots meet, then the places at
+// the other corners, along that row first, in pixels. Places that are hard to
+// call are uncertain. Returns false without memory or for corners that make no
+// plate.
+bool seed_plate_read_blank_at(const uint8_t *gray, int size,
+                              const float corners[4][2], seed_plate_t *plate);
 
 // Which end is up, whether the columns go from 2048 to 1 or back, and whether
 // the first row and column hold labels cannot be told from the squares. These
@@ -60,5 +69,8 @@ uint16_t seed_plate_doubt(const seed_plate_t *plate, int row);
 // Fractions give the places between.
 void seed_plate_position(const seed_plate_t *plate, float column, float row,
                          float *x, float *y);
+
+// Whether a guide dot of a blank plate, in column or row -1, was not seen.
+bool seed_plate_guide_missing(const seed_plate_t *plate, int column, int row);
 
 #endif // SEED_PLATE_H

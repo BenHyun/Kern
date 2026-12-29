@@ -12,6 +12,7 @@
 #include "../shared/mnemonic_editor.h"
 #include "../shared/photo_capture.h"
 #include "../shared/photo_guide.h"
+#include "plate_photo.h"
 #include <bsp/esp-bsp.h>
 #include <esp_heap_caps.h>
 #include <kern_wally.h>
@@ -50,6 +51,9 @@ static struct {
   size_t shot;  // The one being taken or read
   size_t taken; // Those that were read
   bool leave_camera;
+  bool placed; // The user showed where the plate is
+  float corners[4][2];
+  size_t shown; // The shot on the photo page
   int reading_index;
   bool reading; // The worker is running
   volatile bool detect_done;
@@ -252,8 +256,18 @@ static void detect_worker(void) {
   uint8_t *gray = photo_to_gray(photo);
   if (!gray)
     return;
-  s.detect_ok = s.blank ? seed_plate_detect_blank(gray, (int)photo->size, plate)
-                        : seed_plate_detect(gray, (int)photo->size, plate);
+  if (s.placed) {
+    seed_plate_t read; // What was read before stays if this fails.
+    s.detect_ok = seed_plate_read_blank_at(
+        gray, (int)photo->size, (const float (*)[2])s.corners, &read);
+    if (s.detect_ok)
+      *plate = read;
+    secure_memzero(&read, sizeof(read));
+  } else {
+    s.detect_ok = s.blank
+                      ? seed_plate_detect_blank(gray, (int)photo->size, plate)
+                      : seed_plate_detect(gray, (int)photo->size, plate);
+  }
   SECURE_FREE_BUFFER(gray, (size_t)photo->size * photo->size);
 }
 
@@ -606,6 +620,7 @@ static void review_back_cb(lv_event_t *e) {
 }
 
 static void clear_screen(void) {
+  plate_photo_close();
   s.title = s.grid = s.hint = s.use_button = s.order_label = NULL;
   lv_obj_clean(s.screen);
   SECURE_FREE_BUFFER(s.compare.pixels, s.compare.bytes);
@@ -625,6 +640,52 @@ static lv_obj_t *add_button(const char *text, bool primary, int32_t x,
   lv_obj_set_style_text_font(label, theme_font_small(), 0);
   lv_obj_center(label);
   return button;
+}
+
+// --- On the photo
+
+static void open_photo(size_t shot, bool unread);
+static void read_placed(const float corners[4][2]);
+
+static void photo_changed(size_t row) { s.checked[row] = false; }
+
+static void photo_done(void) {
+  size_t next = s.shown + 1;
+  plate_photo_close();
+  refresh_review();
+  if (next < s.taken)
+    open_photo(next, false);
+}
+
+static void photo_leave(void) {
+  plate_photo_close();
+  if (s.grid) {
+    refresh_review();
+    return;
+  }
+  // Nothing was read off this one: another photo.
+  show_camera();
+}
+
+static void open_photo(size_t shot, bool unread) {
+  s.shown = shot;
+  plate_photo_t page = {.photo = &s.shots[shot].photo,
+                        .plate = &s.shots[shot].plate,
+                        .rows = &s.rows[shot * PER_PLATE],
+                        .first = shot * PER_PLATE,
+                        .unread = unread,
+                        .changed_cb = photo_changed,
+                        .done_cb = photo_done,
+                        .leave_cb = photo_leave,
+                        .read_cb = read_placed};
+  if (!plate_photo_open(s.screen, &page))
+    dialog_show_error_timeout("Not enough memory", unread ? show_camera : NULL,
+                              0);
+}
+
+static void photo_cb(lv_event_t *e) {
+  (void)e;
+  open_photo(0, false);
 }
 
 static void show_review(void) {
@@ -649,13 +710,19 @@ static void show_review(void) {
   lv_obj_set_pos(s.grid, pad, top);
   s.hint = centred_label(s.screen, theme_font_small(), hint_y);
 
-  int32_t unit = (w - 4 * pad) / 4;
+  // Blank plates have one more, for the photo.
+  int32_t units = s.blank ? 5 : 4, unit = (w - units * pad) / units;
+  int32_t x = 2 * pad + unit;
   s.order_label = lv_obj_get_child(
       add_button("Order", false, pad, button_y, unit, button_h, order_cb), 0);
-  add_button("Check rows", true, 2 * pad + unit, button_y, 2 * unit, button_h,
-             compare_cb);
-  s.use_button = add_button(LV_SYMBOL_OK, true, 3 * pad + 3 * unit, button_y,
-                            unit, button_h, use_cb);
+  if (s.blank) {
+    add_button("Photo", true, x, button_y, unit, button_h, photo_cb);
+    x += unit + pad;
+  }
+  add_button("Check rows", true, x, button_y, 2 * unit, button_h, compare_cb);
+  x += 2 * unit + pad;
+  s.use_button = add_button(LV_SYMBOL_OK, true, x, button_y, w - x - pad,
+                            button_h, use_cb);
   refresh_review();
 }
 
@@ -665,8 +732,7 @@ static const char *page_title(void) {
   return !s.blank ? "Metal Plate" : s.shot ? "Plate 2" : "Blank Plate";
 }
 
-static void start_reading(photo_t photo) {
-  s.shots[s.shot].photo = photo;
+static void start_worker(void) {
   s.reading = true;
   s.progress =
       dialog_show_progress(page_title(), "Reading...", DIALOG_STYLE_OVERLAY);
@@ -675,6 +741,21 @@ static void start_reading(photo_t photo) {
   if (!worker_task_start("seed_plate", DETECT_STACK_BYTES, detect_worker,
                          &s.detect_done))
     s.detect_done = true;
+}
+
+static void start_reading(photo_t photo) {
+  s.shots[s.shot].photo = photo;
+  s.placed = false;
+  start_worker();
+}
+
+static void read_placed(const float corners[4][2]) {
+  if (s.reading)
+    return;
+  memcpy(s.corners, corners, sizeof(s.corners));
+  s.shot = s.shown;
+  s.placed = true;
+  start_worker();
 }
 
 static bool any_marks(size_t first, size_t count) {
@@ -686,15 +767,22 @@ static bool any_marks(size_t first, size_t count) {
 
 static void finish_blank(void) {
   bool sure = find_blank_reading();
-  if (!any_marks(s.shot * PER_PLATE, PER_PLATE)) {
+  if (!s.placed && !any_marks(s.shot * PER_PLATE, PER_PLATE)) {
     dialog_show_error_timeout("Only the guide dots were found.\nHold the plate "
                               "closer, in even light.",
                               show_camera, 0);
     return;
   }
-  s.taken = s.shot + 1;
+  s.taken = LV_MAX(s.taken, s.shot + 1);
   plate_order_t order = s.taken > 1 ? order_plates() : ORDER_KEPT;
   show_review();
+  // What is not sure is best seen on the photo.
+  size_t shot = order == ORDER_SWAPPED ? 1 - s.shot : s.shot;
+  bool doubt = s.placed;
+  for (size_t i = 0; i < PER_PLATE; i++)
+    doubt = doubt || s.rows[shot * PER_PLATE + i].doubt;
+  if (doubt)
+    open_photo(shot, false);
   if (!sure)
     dialog_show_message("Check the words",
                         "The dots also make sense seen from the back. Compare "
@@ -715,12 +803,16 @@ static void finish_reading(void) {
   s.reading = false;
   ui_delete_obj(&s.progress);
   if (!s.detect_ok) {
-    dialog_show_error_timeout(
-        s.blank ? "No plate found.\nGet the full rows of guide dots in view, "
-                  "close and evenly lit."
-                : "No plate found.\nGet all of its squares in view, close and "
-                  "evenly lit.",
-        show_camera, 0);
+    if (s.placed) // Still on the photo, which is as it was before
+      dialog_show_error_timeout("These corners make no plate", NULL, 0);
+    else if (s.blank) {
+      clear_screen();
+      open_photo(s.shot, true);
+    } else
+      dialog_show_error_timeout(
+          "No plate found.\nGet all of its squares in view, close and "
+          "evenly lit.",
+          show_camera, 0);
     return;
   }
   if (s.blank) {
@@ -827,6 +919,7 @@ void plate_scan_page_destroy(void) {
   worker_task_wait();
   bool locked = bsp_display_lock(1000);
   ui_delete_obj(&s.progress);
+  plate_photo_close();
   ui_delete_obj(&s.screen);
   if (locked)
     bsp_display_unlock();

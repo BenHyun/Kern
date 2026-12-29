@@ -155,6 +155,46 @@ static void test_not_blank(void) {
   CHECK(!seed_plate_detect_blank(NULL, 800, &plate), "accepted no frame");
 }
 
+/* Guide dots are missing: refused, until the corners are shown. */
+static void test_placed(void) {
+  puts("blank plate with gaps");
+  static const float corners[4][2] = {
+      {155, 190}, {627, 152}, {682, 626}, {190, 675}};
+  static const float line[4][2] = {{100, 100}, {200, 200}, {300, 300}, {9, 9}};
+  static const int top_gaps[] = {1, 4, 5, 8}, left_gaps[] = {2, 6, 7};
+  FILE *file = fopen("fixtures/blank_12_gaps.txt", "r");
+  unsigned numbers[12];
+  for (int r = 0; r < 12; r++)
+    if (!file || fscanf(file, "%u", &numbers[r]) != 1)
+      exit(1);
+  fclose(file);
+  int size;
+  uint8_t *gray = load("blank_12_gaps", &size);
+  CHECK(!seed_plate_detect_blank(gray, size, &plate), "found with gaps");
+  for (int off = -8; off <= 8; off += 8) {
+    float near[4][2];
+    for (int i = 0; i < 4; i++) {
+      near[i][0] = corners[i][0] + (float)off;
+      near[i][1] = corners[i][1] - (float)(i % 2 ? off : -off);
+    }
+    CHECK(
+        seed_plate_read_blank_at(gray, size, (const float (*)[2])near, &plate),
+        "not read %d pixels off", off);
+    CHECK(matches(numbers, 12), "read wrong %d pixels off", off);
+  }
+  int missing = 0;
+  for (int i = 0; i < 12; i++)
+    missing += seed_plate_guide_missing(&plate, i, -1) +
+               seed_plate_guide_missing(&plate, -1, i);
+  CHECK(missing == 7, "%d guide dots missing", missing);
+  for (int i = 0; i < 4; i++)
+    CHECK(seed_plate_guide_missing(&plate, top_gaps[i], -1), "gap in the top");
+  for (int i = 0; i < 3; i++)
+    CHECK(seed_plate_guide_missing(&plate, -1, left_gaps[i]), "gap at left");
+  CHECK(!seed_plate_read_blank_at(gray, size, line, &plate), "read a line");
+  stbi_image_free(gray);
+}
+
 static void test_no_plate(void) {
   puts("no plate");
   int size;
@@ -196,6 +236,7 @@ int main(void) {
   test_blank("blank_24_second", false);
   test_blank("blank_unmarked", false);
   test_not_blank();
+  test_placed();
   if (failures) {
     printf("seed_plate: %d failures\n", failures);
     return 1;
