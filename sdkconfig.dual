@@ -1,0 +1,3 @@
+# Kern sharing the board with Goldfish, added after the board's own defaults.
+CONFIG_KERN_DUAL_BOOT=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_dual.csv"

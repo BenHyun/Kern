@@ -24,6 +24,7 @@ static const char *KEY_RESPONSE_COMPRESSION = "resp_zlib";
 static const char *KEY_SCREENSAVER = "scrn_svr";
 static const char *KEY_SESSION_TIMEOUT = "sess_tout";
 static const char *KEY_DISCLAIMER_VERSION = "disc_ver";
+static const char *KEY_COVER_CODE = "cover_code";
 
 static nvs_handle_t settings_nvs;
 static bool initialized = false;
@@ -254,6 +255,29 @@ uint16_t settings_get_session_timeout(void) {
 
 esp_err_t settings_set_session_timeout(uint16_t sec) {
   return settings_set_u16_and_commit(KEY_SESSION_TIMEOUT, sec);
+}
+
+uint32_t settings_get_cover_code(void) {
+  uint32_t code = 0;
+  size_t len = sizeof(code);
+  if (!initialized ||
+      nvs_get_blob(settings_nvs, KEY_COVER_CODE, &code, &len) != ESP_OK ||
+      len != sizeof(code))
+    return 0;
+  return code >= COVER_CODE_MIN && code <= COVER_CODE_MAX ? code : 0;
+}
+
+esp_err_t settings_set_cover_code(uint32_t code) {
+  if (!initialized)
+    return settings_report(KEY_COVER_CODE, ESP_ERR_INVALID_STATE);
+  if (code != 0 && (code < COVER_CODE_MIN || code > COVER_CODE_MAX))
+    return ESP_ERR_INVALID_ARG;
+
+  esp_err_t err =
+      nvs_set_blob(settings_nvs, KEY_COVER_CODE, &code, sizeof(code));
+  if (err == ESP_OK)
+    err = nvs_commit(settings_nvs);
+  return settings_report(KEY_COVER_CODE, err);
 }
 
 bool settings_disclaimer_acknowledged(const char *version) {

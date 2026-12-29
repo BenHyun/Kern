@@ -1,4 +1,4 @@
-if(CONFIG_KERN_BOARD_GUITION_43)
+if(CONFIG_KERN_BOARD_GUITION_43 OR CONFIG_KERN_BOARD_GUITION_7)
     idf_component_register(
         SRCS "ov02c10.c"
         INCLUDE_DIRS "include"

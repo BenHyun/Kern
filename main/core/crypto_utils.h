@@ -10,6 +10,7 @@
 #define CRYPTO_UTILS_H
 
 #include "../utils/attributes.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -19,6 +20,8 @@
 #define CRYPTO_AES_CTR_NONCE_SIZE 12
 #define CRYPTO_AES_GCM_NONCE_SIZE 12
 #define CRYPTO_SHA256_SIZE 32
+#define CRYPTO_AES128_KEY_SIZE 16
+#define CRYPTO_SHA1_SIZE 20
 
 #define CRYPTO_OK 0
 #define CRYPTO_ERR_INVALID_ARG -1
@@ -70,6 +73,20 @@ KERN_WARN_UNUSED_RESULT int
 crypto_aes_cbc_decrypt(const uint8_t key[CRYPTO_AES_KEY_SIZE],
                        const uint8_t iv[CRYPTO_AES_IV_SIZE],
                        const uint8_t *input, size_t input_len, uint8_t *output);
+
+/* --- For smart cards: AES-128-CBC and HMAC-SHA1 --- */
+
+/* What the secure channel of a SeedKeeper card is made of. Not for anything
+ * Kern designs itself. */
+KERN_WARN_UNUSED_RESULT int
+crypto_aes128_cbc(const uint8_t key[CRYPTO_AES128_KEY_SIZE], bool encrypt,
+                  const uint8_t iv[CRYPTO_AES_IV_SIZE], const uint8_t *input,
+                  size_t input_len, uint8_t *output);
+
+KERN_WARN_UNUSED_RESULT int crypto_hmac_sha1(const uint8_t *key, size_t key_len,
+                                             const uint8_t *data,
+                                             size_t data_len,
+                                             uint8_t mac_out[CRYPTO_SHA1_SIZE]);
 
 /* --- AES-256-CTR --- */
 

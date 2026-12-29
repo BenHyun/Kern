@@ -15,6 +15,7 @@
 #include "core/nvs_secure.h"
 #include "core/settings.h"
 #include "core/pin.h"
+#include "pages/cover.h"
 #include "pages/session_lock.h"
 #include "esp_lvgl_port.h"
 #include "utils/bip39_filter.h"
@@ -215,7 +216,9 @@ int main(int argc, char *argv[]) {
     /* -----------------------------------------------------------------------
      * Show animated Kern logo splash screen
      * --------------------------------------------------------------------- */
-    kern_logo_animated(scr);
+    bool covered = cover_is_enabled();
+    if (!covered)
+        kern_logo_animated(scr);
 
     /* -----------------------------------------------------------------------
      * Initialize application modules (while splash plays)
@@ -239,7 +242,7 @@ int main(int argc, char *argv[]) {
      * Schedule transition to PIN gate after 3-second splash
      * (single-threaded: use one-shot LVGL timer instead of vTaskDelay)
      * --------------------------------------------------------------------- */
-    lv_timer_t *splash_timer = lv_timer_create(splash_done_cb, 3000, NULL);
+    lv_timer_t *splash_timer = lv_timer_create(splash_done_cb, covered ? 0 : 3000, NULL);
     lv_timer_set_repeat_count(splash_timer, 1);
 
     /* -----------------------------------------------------------------------

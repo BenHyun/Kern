@@ -50,6 +50,7 @@ Font sizes are **derived, not hand-picked**. `tools/derive_font_sizes.py` holds 
 | wave_4b | 24 / 32 |
 | crowpanel | 24 / 34 |
 | wave_7b | 24 / 34 |
+| guition_7 | 24 / 34 |
 | wave_5 | 28 / 40 |
 | p4_pico | 28 / 40 |
 

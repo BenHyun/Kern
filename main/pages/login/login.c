@@ -3,6 +3,7 @@
 #include <lvgl.h>
 #include <string.h>
 
+#include "../../core/dual_boot.h"
 #include "../../project.h"
 #include "../../ui/assets/icons.h"
 #include "../../ui/assets/kern_logo_lvgl.h"
@@ -13,6 +14,7 @@
 #include "../../ui/nav.h"
 #include "../../ui/power.h"
 #include "../../ui/theme_widgets.h"
+#include "../firmware_choice.h"
 #include "../load_mnemonic/load_menu.h"
 #include "../new_mnemonic/new_mnemonic_menu.h"
 #include "about.h"
@@ -87,6 +89,9 @@ static void login_nav_create(lv_obj_t *parent, void (*return_cb)(void),
                               new_mnemonic_cb);
   ui_menu_add_entry_with_icon(s.menu, LV_SYMBOL_SETTINGS, "Settings",
                               settings_cb);
+  if (dual_boot_available())
+    ui_menu_add_entry_with_icon(s.menu, LV_SYMBOL_REFRESH, "Switch to Goldfish",
+                                firmware_choice_switch);
 
   // Visual hierarchy: Load / New Mnemonic are the primary actions (orange
   // outline); everything below is utility, rendered with the secondary style so
@@ -125,6 +130,7 @@ static void login_nav_create(lv_obj_t *parent, void (*return_cb)(void),
 }
 
 static void login_nav_destroy(void) {
+  firmware_choice_cancel();
   ui_delete_obj(&s.power_button);
   ui_delete_obj(&s.about_button);
   if (s.menu)
