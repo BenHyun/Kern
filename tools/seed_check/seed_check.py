@@ -24,6 +24,7 @@ import qrcodegen  # noqa: E402
 import seeds  # noqa: E402
 
 PREFIX = "seed_check_"
+MOST_SHOWN = 100
 WORDLIST = (HERE / "english.txt").read_text().split()
 
 
@@ -133,12 +134,13 @@ class Check:
             if seeds.search(blocks, self.decoy):
                 raise Problem("search", "The decoy seed was found.")
             hits = seeds.search(blocks, self.patterns)
-            kinds = {}
-            for name, address in hits:
-                kinds.setdefault(name, []).append(f"0x{address:08x}")
+            shown = []
+            for name, address, data in hits[:MOST_SHOWN]:
+                value, words = seeds.readable(name, data, WORDLIST)
+                shown.append({"name": name, "at": f"0x{address:08x}", "value": value, "words": words})
             result = {"count": len(hits), "read": sum(len(d) for _, d in blocks), "total": total,
                       "blank": not any(any(d) for _, d in blocks),
-                      "kinds": {k: {"count": len(v), "at": v[:5]} for k, v in kinds.items()}}
+                      "found": shown}
         except Problem as problem:
             result = {"error": problem.kind, "log": problem.log}
         except OSError as problem:

@@ -44,11 +44,19 @@ class Seeds(unittest.TestCase):
                      b"".join((i + 1).to_bytes(4, "little") for i in index)):
             self.assertTrue(seeds.search([(0, noise[:999] + form + noise)], wanted), form)
 
+    def test_values_can_be_read(self):
+        entropy, index, words = seeds.make_words(seed_check.WORDLIST)
+        digits = "".join(f"{i:04d}" for i in index).encode()
+        hits = seeds.search([(0, b"--" + digits + b"--" + entropy + b"--")], seeds.patterns(entropy, index, words))
+        shown = [seeds.readable(name, data, seed_check.WORDLIST) for name, _, data in hits]
+        phrase = " ".join(words)
+        self.assertEqual(shown, [(" ".join(f"{i:04d}" for i in index), phrase), (entropy.hex(" ", 4), phrase)])
+
     def test_across_blocks(self):
         entropy, index, words = seeds.make_words(seed_check.WORDLIST)
         data = bytes(60) + entropy + bytes(60)
         hits = seeds.search([(1064, data[64:]), (1000, data[:64])], seeds.patterns(entropy, index, words))
-        self.assertIn(("entropy", 1060), hits)
+        self.assertEqual(hits, [("entropy", 1060, entropy)])
 
 
 @unittest.skipUnless(os.environ.get("OPENOCD"), "OPENOCD is not set")
@@ -97,10 +105,11 @@ class WholePath(unittest.TestCase):
         self.assertIsNone(self.look("after"))  # not without having found it
         self.ram(" ".join(self.check.words).encode())
         before = self.look("before")
-        self.assertEqual(before["count"], 11, before)
+        self.assertEqual(before["count"], 1, before)
         self.assertEqual(before["read"], sum(s for _, s in RAM))
-        self.assertEqual(before["kinds"]["words"]["at"][0], "0x48123456")
-        self.assertEqual(self.look("after")["count"], 11)
+        self.assertEqual(before["found"], [{"name": "words", "at": "0x48123456", "words": "",
+                                            "value": " ".join(self.check.words)}])
+        self.assertEqual(self.look("after")["count"], 1)
         self.ram(b"")
         self.assertEqual(self.look("after")["count"], 0)
 

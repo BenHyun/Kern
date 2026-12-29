@@ -7,12 +7,16 @@ ORDER = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
 SLICE = 8  # bytes; long enough that no other data matches by chance
 
 
+def word_numbers(entropy):
+    bits = int.from_bytes(entropy, "big") << 4 | hashlib.sha256(entropy).digest()[0] >> 4
+    return [bits >> 11 * i & 2047 for i in range(11, -1, -1)]
+
+
 def make_words(wordlist):
     """12 words, none next to another in the word list or used twice."""
     while True:
         entropy = secrets.token_bytes(16)
-        bits = int.from_bytes(entropy, "big") << 4 | hashlib.sha256(entropy).digest()[0] >> 4
-        index = [bits >> 11 * i & 2047 for i in range(11, -1, -1)]
+        index = word_numbers(entropy)
         if len(set(index)) == 12 and all(abs(a - b) > 1 for a, b in zip(index, index[1:])):
             return entropy, index, [wordlist[i] for i in index]
 
@@ -76,18 +80,40 @@ def patterns(entropy, index, words):
 
 
 def search(blocks, wanted):
-    """[(what, address)] in [(address, bytes)]; blocks that touch are joined."""
+    """[(what, address, bytes)] in [(address, bytes)]; blocks that touch are
+    joined, and so are finds of one kind that touch or overlap."""
     joined = []
     for address, data in sorted(blocks):
         if joined and joined[-1][0] + len(joined[-1][1]) == address:
             joined[-1][1].extend(data)
         else:
             joined.append((address, bytearray(data)))
-    hits = []
+    found = []
     for base, data in joined:
+        spans = []
         for pattern, name in wanted.items():
             at = data.find(pattern)
             while at >= 0:
-                hits.append((name, base + at))
+                spans.append((name, at, at + len(pattern)))
                 at = data.find(pattern, at + 1)
-    return sorted(set(hits), key=lambda h: h[1])
+        merged = []
+        for name, start, end in sorted(spans):
+            if merged and merged[-1][0] == name and start <= merged[-1][2]:
+                merged[-1][2] = max(end, merged[-1][2])
+            else:
+                merged.append([name, start, end])
+        found += [(name, base + start, bytes(data[start:end])) for name, start, end in merged]
+    return sorted(found, key=lambda f: f[1])
+
+
+def readable(name, data, wordlist):
+    """(the value as text, the words it stands for or "")."""
+    if name == "words":
+        return " ".join(data.decode().replace("\0", " ").split()), ""
+    if name == "SeedQR digits":
+        groups = [data[i:i + 4].decode() for i in range(0, len(data), 4)]
+        return " ".join(groups), " ".join(wordlist[int(g)] for g in groups)
+    value = data.hex(" ", 4)
+    if name == "entropy" and len(data) == 16:
+        return value, " ".join(wordlist[i] for i in word_numbers(data))
+    return value, ""

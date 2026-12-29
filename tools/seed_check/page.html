@@ -9,7 +9,7 @@ section.off{opacity:.45}
 button{font:inherit;font-weight:700;padding:12px 22px;border:0;border-radius:8px;background:#1b6b66;color:#fff;cursor:pointer}
 button:disabled{background:#9aa9a8;cursor:default}button.plain{background:#fff;color:#1b6b66;border:1px solid #1b6b66}
 .row{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.row>div{flex:1;min-width:300px}.qr{width:260px;height:260px;background:#fff}
-progress{width:100%;height:14px}.good{color:#1a7f37}.bad{color:#b3261e}.slow{color:#d00000;font-weight:700;margin-left:12px}button.stop{background:#b3261e}.answer{font-size:19px;font-weight:700;margin:12px 0 4px}
+progress{width:100%;height:14px}.good{color:#1a7f37}.bad{color:#b3261e}.slow{color:#d00000;font-weight:700;margin-left:12px}button.stop{background:#b3261e}.hit{background:#fff;border-radius:8px;padding:10px 14px;margin:8px 0}.hit code{display:block;padding:0;font-size:15px}.hit small{color:#5d6b72}.answer{font-size:19px;font-weight:700;margin:12px 0 4px}
 pre{white-space:pre-wrap;font-size:12px;background:#fff;padding:10px;border-radius:8px;max-height:200px;overflow:auto}
 code{background:#fff;padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}ul{margin:6px 0;padding-left:22px}
 </style>
@@ -27,7 +27,7 @@ code{background:#fff;padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}ul
 <button id="after">Check after</button><span class="slow">Takes more than 10 minutes</span><div id="r-after"></div></section>
 <script>
 const $=id=>document.getElementById(id),names={"words":"Words","entropy":"Entropy","BIP39 seed":"BIP39 seed","word numbers":"Word numbers","master key":"Master key"};
-let last="",stopping=false;
+let last="",stopping=false,drawn="";
 function add(to,tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;to.append(e);return e}
 const time=n=>`${Math.floor(n/60)} min ${n%60} s`;
 function show(step,s){const box=$("r-"+step),r=s.results[step];
@@ -48,11 +48,12 @@ function show(step,s){const box=$("r-"+step),r=s.results[step];
  else if(r.blank||short||r.read<b.read*.9)add(box,"p","Not found, but some memory could not be read, so this is not certain. Try again.","answer bad");
  else add(box,"p","Seed not found. It was there before, and is no longer in the memory that was read.","answer good");
  add(box,"p",`Memory read: ${mb} of ${all} MB`);
- if(r.count){const l=add(box,"ul","");for(const[k,v]of Object.entries(r.kinds))add(l,"li",`${names[k]||k[0].toUpperCase()+k.slice(1)}: ${v.count} (${v.at.join(", ")}${v.count>v.at.length?" ...":""})`)}
+ for(const f of r.found){const d=add(box,"div","","hit");add(d,"b",names[f.name]||f.name[0].toUpperCase()+f.name.slice(1));add(d,"code",f.value);if(f.words)add(d,"div","= "+f.words);add(d,"small","at "+f.at)}
+ if(r.count>r.found.length)add(box,"p",`and ${r.count-r.found.length} more`);
  if(step==="after"&&!r.count)add(box,"p","This can't find words left as a picture, or what a lab could read from an opened chip.")}
 function draw(s){const words=s.words.join(" ");if(words!==last){last=words;$("qr").src="/qr?"+Date.now();$("words").textContent=words}
  if(!s.busy)stopping=false;
- show("before",s);show("after",s);const ok=s.results.before&&s.results.before.count;
+ const key=JSON.stringify([s.busy,s.done,s.seconds*!!s.busy,s.results,stopping]);if(key!==drawn){drawn=key;show("before",s);show("after",s)};const ok=s.results.before&&s.results.before.count;
  $("before").disabled=$("new").disabled=!!s.busy;$("after").disabled=!!s.busy||!ok;$("s3").className=$("s4").className=ok?"":"off"}
 const post=p=>fetch(p,{method:"POST",headers:{"X-Seed-Check":"1"}}).then(r=>r.json()).then(draw);
 for(const b of["before","after","new"])$(b).onclick=()=>post("/"+b);
