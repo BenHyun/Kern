@@ -419,8 +419,6 @@ static bool can_turn(const seed_plate_t *plate, int turns) {
 #define SURELY_LIKE 0.65f
 #define MIN_LOOK_GAP 0.06f
 #define UNSURE_LIKE 0.09f
-#define EDGE 0.7f // Of a peak
-#define MIN_PEAK 6
 #define MAX_PEAKS 220
 #define BLANK_MAX_MARKS 150 // With the guide dots. More: one in every square
 
@@ -571,82 +569,14 @@ static void doubt_faint_marks(const work_t *w, seed_plate_t *plate) {
         plate->uncertain[r][c] = true;
 }
 
-// An edge, unlike a dot, goes on to both sides.
-static bool on_edge(const blob_grid_t *g, int x, int y, int radius) {
-  static const float ways[][2] = {
-      {1.0f, 0.0f}, {0.92f, 0.38f},  {0.71f, 0.71f},  {0.38f, 0.92f},
-      {0.0f, 1.0f}, {-0.38f, 0.92f}, {-0.71f, 0.71f}, {-0.92f, 0.38f}};
-  const uint8_t *p = &g->gray[y * g->size + x];
-  float least = EDGE * (float)(255 - *p);
-  for (size_t i = 0; i < sizeof(ways) / sizeof(ways[0]); i++) {
-    int off = (int)lroundf(ways[i][1] * (float)radius) * g->size +
-              (int)lroundf(ways[i][0] * (float)radius);
-    if ((float)(255 - p[off]) > least && (float)(255 - p[-off]) > least)
-      return true;
-  }
-  return false;
-}
-
-// Dents and holes that a blurred or dull photo leaves without an outline are
-// still the places that differ most from what is around them. Takes the peaks
-// of a folded frame for dots, with how much they stand out for a mass: those of
-// the grid only, if one is given.
+// Takes the peaks of a folded frame for dots: those of the grid only, if one is
+// given.
 static bool find_peaks(blob_grid_t *g, int radius, const seed_plate_t *plate) {
-  int n = g->size;
   grid_map_t to_grid;
   if (plate && !frame_to_grid(plate, &to_grid))
     return false;
-  g->count = 0;
-  for (int y = radius; y < n - radius; y++) {
-    for (int x = radius; x < n - radius; x++) {
-      const uint8_t *p = &g->gray[y * n + x];
-      int peak = *p; // The lowest
-      if (peak > 255 - MIN_PEAK || p[-1] <= peak || p[1] < peak ||
-          p[-n] <= peak || p[n] < peak)
-        continue;
-      bool lowest = true;
-      float mass = 0, sum_x = 0, sum_y = 0;
-      for (int v = -radius; v <= radius && lowest; v++) {
-        for (int u = -radius; u <= radius; u++) {
-          int level = p[v * n + u];
-          if (level < peak || (level == peak && (v < 0 || (v == 0 && u < 0)))) {
-            lowest = false;
-            break;
-          }
-          // The upper half of the peak
-          float above = (float)(255 - level) - 0.5f * (float)(255 - peak);
-          if (above > 0) {
-            mass += above;
-            sum_x += above * (float)u;
-            sum_y += above * (float)v;
-          }
-        }
-      }
-      if (!lowest || on_edge(g, x, y, radius))
-        continue;
-      if (plate) {
-        float u, v, end = (float)GUIDE_DOTS_SIDE + 0.5f;
-        grid_map_apply(&to_grid, (float)x, (float)y, &u, &v);
-        if (!(u > -1.5f && v > -1.5f && u < end && v < end))
-          continue;
-      }
-      blob_t b = {.x = (float)x + sum_x / mass,
-                  .y = (float)y + sum_y / mass,
-                  .mass = (float)(255 - peak)};
-      int at = g->count;
-      if (at == MAX_PEAKS) { // In place of the least one
-        at = 0;
-        for (int i = 1; i < MAX_PEAKS; i++)
-          if (g->blobs[i].mass < g->blobs[at].mass)
-            at = i;
-        if (g->blobs[at].mass >= b.mass)
-          continue;
-      } else {
-        g->count++;
-      }
-      g->blobs[at] = b;
-    }
-  }
+  blob_grid_find_peaks(g, radius, MAX_PEAKS, plate ? &to_grid : NULL,
+                       (float)GUIDE_DOTS_SIDE + 0.5f);
   return g->count >= 2 * GUIDE_DOTS_SIDE;
 }
 

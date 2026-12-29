@@ -10,6 +10,10 @@
 // patterns that a QR decoder looks for, so the dots are located one at a time,
 // fitted to a grid, and drawn again as a clean code for the decoder.
 //
+// A dent in metal is half dark and half shining, so it is found by how much it
+// stands out from the metal, whichever way. Each call tries one way of looking;
+// a code may take several frames.
+//
 // Covers versions 1 to 3 (21, 25 and 29 modules), which hold every SeedQR. Pure
 // C with no ESP-IDF or LVGL dependency, so the host tests run exactly what the
 // device runs.

@@ -10,7 +10,7 @@
 #include <string.h>
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
-#define FRAMES 8 // Tries the scanner gets in a second or two
+#define FRAMES 20 // Tries: every way the reader has
 
 static uint32_t rng_state;
 
@@ -28,6 +28,7 @@ typedef struct {
   float jitter; // Largest offset of a dot, in modules
   float dot;    // Diameter, in modules
   bool grid;    // Printed lines and a shadow
+  bool dents;   // Punched in scratched metal, seen a little blurred
 } scene_t;
 
 // Every pixel is traced back to the page, which is flat and seen at an angle.
@@ -63,14 +64,28 @@ static void draw(const scene_t *s, int code, uint8_t *gray) {
           float ex = u - ((float)c + 0.5f + dx[r][c]);
           float ey = v - ((float)r + 0.5f + dy[r][c]);
           if (ex * ex + ey * ey < radius[r][c] * radius[r][c])
-            light = 45.0f;
+            // The far wall of a dent shines, the near one is dark
+            light = !s->dents ? 45.0f : ex + ey > 0.0f ? 225.0f : 60.0f;
         }
       }
       if (s->grid && px > 0.1f * (float)s->size)
         light *= 0.6f;
+      if (s->dents) {
+        light *= 0.55f + 0.4f * (float)x / (float)s->size;
+        // Scratches, dark and shining
+        if (fabsf(0.3f * px + py - 40.0f) < 1.2f)
+          light += 40.0f;
+        if (fabsf(px - 0.2f * py + 70.0f) < 1.0f)
+          light -= 30.0f;
+      }
       gray[y * s->size + x] = (uint8_t)(light + 5.0f * noise());
     }
   }
+  for (int pass = 0; s->dents && pass < 3; pass++)
+    for (int i = s->size + 1; i < s->size * (s->size - 1) - 1; i++)
+      gray[i] = (uint8_t)((2 * gray[i] + gray[i - 1] + gray[i + 1] +
+                           gray[i - s->size] + gray[i + s->size]) /
+                          6);
 }
 
 static k_quirc_result_t result;
@@ -110,6 +125,9 @@ int main(void) {
       {"tilted", 600, 0.7f, 0.1f, 0.35f, 0.12f, 0.6f, true},
       {"fine pen", 600, 0.8f, 0.05f, 0.1f, 0.15f, 0.4f, true},
       {"touching", 600, 0.85f, 0.05f, 0.05f, 0.05f, 0.95f, true},
+      {"dents", 600, 0.75f, 0.05f, 0.05f, 0.15f, 0.55f, false, true},
+      {"dents sideways", 640, 0.7f, 1.6f, 0.1f, 0.2f, 0.55f, false, true},
+      {"dents small", 480, 0.8f, 3.1f, 0.1f, 0.15f, 0.5f, false, true},
   };
   static uint8_t gray[640 * 640];
   int failures = 0;

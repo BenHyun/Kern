@@ -48,6 +48,14 @@ void blob_grid_threshold(blob_grid_t *g, float ratio, bool bright);
 void blob_grid_fold(blob_grid_t *g, const uint8_t *frame, int radius,
                     bool dark);
 
+// Dents and holes that a blurred or dull photo leaves without an outline are
+// still the places that differ most from what is around them. Takes the peaks
+// of a folded frame, `radius` pixels apart or more, for blobs, with how much
+// they stand out, up to 255, for a mass. No more than the `most` strongest, and
+// with `to_grid` only those that it puts between -1.5 and `end`.
+void blob_grid_find_peaks(blob_grid_t *g, int radius, int most,
+                          const grid_map_t *to_grid, float end);
+
 // Masks holes in what is masked, up to BLOB_GRID_QUEUE pixels large. Comes
 // before the first erosion.
 void blob_grid_fill_holes(blob_grid_t *g);
