@@ -5,6 +5,7 @@
 #include "../../ui/theme_widgets.h"
 #include "deflate_codec.h"
 #include "photo_capture.h"
+#include "plate_template.h"
 #include <esp_heap_caps.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,6 +116,10 @@ static void next_cb(lv_event_t *e) {
   s.next_cb();
 }
 
+static void template_cb(lv_event_t *e) {
+  plate_template_show(lv_event_get_user_data(e));
+}
+
 static void leave_cb(lv_event_t *e) {
   (void)e;
   s.leave_cb();
@@ -157,6 +162,14 @@ void photo_guide_show(lv_obj_t *screen, photo_guide_t guide,
     lv_obj_t *label = theme_create_label(column, guides[guide].lines[i], false);
     lv_obj_set_width(label, LV_PCT(100));
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+  }
+  if (guide == PHOTO_GUIDE_BLANK_PLATE) {
+    lv_obj_t *button = theme_create_button(column, PLATE_TEMPLATE_BUTTON, true);
+    lv_obj_set_size(button, LV_PCT(100),
+                    LV_MIN(theme_button_height(), theme_screen_height() / 10));
+    lv_obj_set_style_text_font(lv_obj_get_child(button, 0), theme_font_small(),
+                               0);
+    lv_obj_add_event_cb(button, template_cb, LV_EVENT_CLICKED, screen);
   }
   lv_obj_update_layout(column);
   int32_t text_h = lv_obj_get_height(column);

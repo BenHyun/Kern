@@ -252,6 +252,16 @@ int main(int argc, char *argv[]) {
     plate_scan_page_create(lv_screen_active(), true, returned, returned);
     wait_for("Blank Plate");
     SHOT("guide_blank");
+    /* Where the template is; closing it does not start the camera. */
+    click("Get template");
+    assert(label("Punch Template"));
+    SHOT("template");
+    if (back)
+      click(LV_SYMBOL_LEFT);
+    else
+      tap(width / 2, height - 3);
+    run_timers(50);
+    assert(!label("Punch Template") && label("Tap to continue"));
     capture_titled("Blank Plate");
     wait_for("12 words");
     SHOT("blank_review");
@@ -433,6 +443,11 @@ int main(int argc, char *argv[]) {
   run_timers(50);
   assert(label("Blank Plate") && !label("Plate 1 of 2: words 1 to 12"));
   SHOT("blank12");
+  click("Get template");
+  assert(label("Punch Template"));
+  mnemonic_plate_page_destroy();
+  assert(!label("Punch Template"));
+  mnemonic_blank_plate_page_create(lv_screen_active(), returned);
   mnemonic_plate_page_destroy();
 
   backup_menu_page_create(lv_screen_active(), returned);

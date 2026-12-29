@@ -8,6 +8,7 @@
 #include "../../../ui/word_grid.h"
 #include "../../../utils/secure_mem.h"
 #include "../../../utils/session_cleanup.h"
+#include "../../shared/plate_template.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -74,16 +75,21 @@ static void next_plate_cb(lv_event_t *e) {
   show_blank_plate();
 }
 
-static void add_button(lv_event_cb_t cb, int32_t width, int32_t height) {
-  lv_obj_t *button = lv_btn_create(s.screen);
-  theme_apply_touch_button(button, true);
+static void template_cb(lv_event_t *e) {
+  (void)e;
+  plate_template_show(s.screen);
+}
+
+// Returns its label.
+static lv_obj_t *add_button(lv_event_cb_t cb, int32_t x, int32_t width,
+                            int32_t height) {
+  lv_obj_t *button = theme_create_button(s.screen, "", true);
   lv_obj_set_size(button, width, height);
-  lv_obj_align(button, LV_ALIGN_BOTTOM_MID, 0, -theme_small_padding());
+  lv_obj_align(button, LV_ALIGN_BOTTOM_LEFT, x, -theme_small_padding());
   lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, NULL);
-  s.button_label = lv_label_create(button);
-  theme_apply_button_label(s.button_label, false);
-  lv_obj_set_style_text_font(s.button_label, theme_font_small(), 0);
-  lv_obj_center(s.button_label);
+  lv_obj_t *label = lv_obj_get_child(button, 0);
+  lv_obj_set_style_text_font(label, theme_font_small(), 0);
+  return label;
 }
 
 static bool read_mnemonic(void) {
@@ -125,8 +131,7 @@ static void create_page(lv_obj_t *parent, void (*return_cb)(void), bool blank) {
   int32_t top = theme_corner_button_height() + pad;
   int32_t line = lv_font_get_line_height(theme_font_small());
   int32_t button_h = LV_MIN(theme_button_height(), h / 8);
-  bool button = !blank || s.count > WORD_GRID_PLATE_WORDS;
-  int32_t hint_y = h - pad - line - (button ? button_h + pad : 0);
+  int32_t hint_y = h - 2 * pad - line - button_h;
   s.grid = word_grid_create(s.screen, s.rows, s.count, w - 2 * pad,
                             hint_y - top - pad, row_tapped_cb);
   if (!s.grid) {
@@ -142,13 +147,20 @@ static void create_page(lv_obj_t *parent, void (*return_cb)(void), bool blank) {
   lv_obj_set_style_text_font(hint, theme_font_small(), 0);
   lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, hint_y);
 
-  if (button)
-    add_button(blank ? next_plate_cb : order_cb, LV_MIN(w - 2 * pad, 480),
-               button_h);
-  if (blank)
+  bool two = blank && s.count > WORD_GRID_PLATE_WORDS;
+  int32_t row = LV_MIN(w - 2 * pad, two ? 720 : 480), x = (w - row) / 2;
+  if (blank) {
+    int32_t part = two ? (row - pad) * 2 / 5 : row;
+    lv_label_set_text(add_button(template_cb, x, part, button_h),
+                      PLATE_TEMPLATE_BUTTON);
+    if (two)
+      s.button_label =
+          add_button(next_plate_cb, x + part + pad, row - part - pad, button_h);
     show_blank_plate();
-  else
+  } else {
+    s.button_label = add_button(order_cb, x, row, button_h);
     show_order();
+  }
 }
 
 void mnemonic_plate_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
