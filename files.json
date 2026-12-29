@@ -426,5 +426,16 @@
    "version": "0.0.23",
    "idf": "v6.1.1"
   }
+ ],
+ "52435373501": [
+  {
+   "board": "guition_7_v3",
+   "path": "2026-12-29_1149_f6ecff1/kern-guition_7_v3-f6ecff1.zip",
+   "built": "2026-12-29T02:48:57+00:00",
+   "size": 3609993,
+   "sha256": "03e4ae6f4edf6c5e803bf959f19fe20e2cb706abc68b4f607735ce33db6076e9",
+   "version": "0.0.23",
+   "idf": "v6.1.1"
+  }
  ]
 }

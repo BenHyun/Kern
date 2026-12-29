@@ -1,8 +1,8 @@
 # Firmware builds
 
-Firmware built from this fork of Kern, newest first. The source is on [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7), and [the main page](https://github.com/BenHyun/Kern#what-this-fork-adds) explains every commit.
+Firmware built from this fork of Kern, newest first. The source is on [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7), or for the newest on [`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard), and [the main page](https://github.com/BenHyun/Kern#what-this-fork-adds) explains every commit.
 
-**Newest: [kern-guition_7_v3-b3ea075.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-25_1049_b3ea075/kern-guition_7_v3-b3ea075.zip)**, built 2026-12-25 10:49 KST from [`b3ea075`](https://github.com/BenHyun/Kern/commit/b3ea075e6b34b41b693ecdf8ada2b17d53baa2dc)
+**Newest: [kern-guition_7_v3-f6ecff1.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1149_f6ecff1/kern-guition_7_v3-f6ecff1.zip)**, built 2026-12-29 11:48 KST from [`f6ecff1`](https://github.com/BenHyun/Kern/commit/f6ecff1d00938d67db32df8e395047a71af9b78e)
 
 > This is test firmware, not signed with the official release keys. All of it is based on Kern 0.0.23. Do not use it for wallets that hold real funds.
 
@@ -26,6 +26,17 @@ Firmware built from this fork of Kern, newest first. The source is on [`Guition_
 The part after the board name is the commit, so files of different builds cannot be mixed up. `SHA256SUMS` lists the checksum of every ZIP. The ZIPs hold what is needed for flashing. The debug files (`.elf`, `.map`) were left out to keep this branch small.
 
 ## Builds
+
+### Punched and scratched blank plates, corrected on the photo
+
+- **Commit**: [`f6ecff1`](https://github.com/BenHyun/Kern/commit/f6ecff1d00938d67db32df8e395047a71af9b78e) on `Guition_7_SmartCard`
+- **What it contains**: reads really punched blank plates, also with scratches, and shows the photo with a ring around every dot read, where a tap adds or removes one. Also has mnemonics on a smart card in a USB reader, the calculator that hides the device (off by default) and no crash output of RAM. Has everything from the builds below.
+- **Checked**: reading punched plates works on the 7-inch board, unless the shadows are strong. The smart card and the calculator are not tried on a board yet
+- **Build log**: [run 52435373501](https://github.com/BenHyun/Kern/actions/runs/52435373501), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-29 11:48 | 3.6 MB | [kern-guition_7_v3-f6ecff1.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1149_f6ecff1/kern-guition_7_v3-f6ecff1.zip) |
 
 ### Guide pages before the camera
 
