@@ -128,6 +128,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 30. **Check on a PC whether an erased seed is gone** ([`0dced78`](https://github.com/BenHyun/Kern/commit/0dced788a94095e2bd6f900be88cf5e64e2f92e9), on the `Guition_7_SmartCard` branch)<br>
     A Windows program that makes a random test seed, and looks for it in the RAM of the running board before and after erasing. Works with Kern and Goldfish; the firmware is the same. Tested with made-up memory, not yet with a board.<br>
     Main files: `tools/seed_check/`, `.github/workflows/seed-check.yml`
+31. **Explain the seed check step by step** ([`c2fe366`](https://github.com/BenHyun/Kern/commit/c2fe366fdb525a06fe34e0a6e95c155b77c1aebc), on the `Guition_7_SmartCard` branch)<br>
+    A manual in Korean with pictures: getting the program, loading the test seed, both checks, and what to do when the board doesn't connect.<br>
+    Main file: `tools/seed_check/MANUAL.ko.md`
 
 ---
 
