@@ -2,7 +2,7 @@
 
 Firmware built from this fork of Kern, newest first. The source is on [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7), or for the newest on [`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard), and [the main page](https://github.com/BenHyun/Kern#what-this-fork-adds) explains every commit.
 
-**Newest: [kern-guition_7_v3-f120a93.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1223_f120a93/kern-guition_7_v3-f120a93.zip)**, built 2026-12-29 12:23 KST from [`f120a93`](https://github.com/BenHyun/Kern/commit/f120a93c234ef9661a84115eb60efbbcf2a9d2dd)
+**Newest: [kern-guition_7_v3-91a9fce.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1317_91a9fce/kern-guition_7_v3-91a9fce.zip)**, built 2026-12-29 13:17 KST from [`91a9fce`](https://github.com/BenHyun/Kern/commit/91a9fce217d85d789c252bc2b0d5e75765886dbe)
 
 > This is test firmware, not signed with the official release keys. All of it is based on Kern 0.0.23. Do not use it for wallets that hold real funds.
 
@@ -26,6 +26,17 @@ Firmware built from this fork of Kern, newest first. The source is on [`Guition_
 The part after the board name is the commit, so files of different builds cannot be mixed up. `SHA256SUMS` lists the checksum of every ZIP. The ZIPs hold what is needed for flashing. The debug files (`.elf`, `.map`) were left out to keep this branch small.
 
 ## Builds
+
+### QR codes punched as dents in metal
+
+- **Commit**: [`91a9fce`](https://github.com/BenHyun/Kern/commit/91a9fce217d85d789c252bc2b0d5e75765886dbe) on `Guition_7_SmartCard`
+- **What it contains**: reads a SeedQR punched as dents in a steel plate, not only one drawn as dark dots. Has everything from the builds below.
+- **Checked**: reading a punched 21x21 QR code works on the 7-inch board. Punched codes of 25x25 and 29x29 are only tried with drawn pictures. The smart card and the calculator are not tried on a board yet
+- **Build log**: [run 52446981592](https://github.com/BenHyun/Kern/actions/runs/52446981592), ESP-IDF v6.1.1
+
+| Board | Built (KST) | Size | Download |
+|---|---|---|---|
+| `guition_7_v3` | 2026-12-29 13:17 | 3.6 MB | [kern-guition_7_v3-91a9fce.zip](https://github.com/BenHyun/Kern/raw/firmware/2026-12-29_1317_91a9fce/kern-guition_7_v3-91a9fce.zip) |
 
 ### Same features as `f6ecff1`
 
