@@ -131,6 +131,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 31. **Explain the seed check step by step** ([`c2fe366`](https://github.com/BenHyun/Kern/commit/c2fe366fdb525a06fe34e0a6e95c155b77c1aebc), on the `Guition_7_SmartCard` branch)<br>
     A manual in Korean with pictures: getting the program, loading the test seed, both checks, and what to do when the board doesn't connect.<br>
     Main file: `tools/seed_check/MANUAL.ko.md`
+32. **Make the long seed check easier to follow** ([`f44a501`](https://github.com/BenHyun/Kern/commit/f44a50178ae2f8e1acc3cc8a9b584ce332e57300), on the `Guition_7_SmartCard` branch)<br>
+    The program is in English, says in red that a check takes more than 10 minutes, shows the time left, and has a **Stop** button that lets the board run on.<br>
+    Main files: `tools/seed_check/page.html`, `tools/seed_check/seed_check.py`
 
 ---
 
