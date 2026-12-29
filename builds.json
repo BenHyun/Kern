@@ -1,6 +1,15 @@
 {
  "builds": [
   {
+   "run": 52439975530,
+   "commit": "f120a93c234ef9661a84115eb60efbbcf2a9d2dd",
+   "branch": "Guition_7_SmartCard",
+   "folder": "2026-12-29_1223_f120a93",
+   "title": "Same features as `f6ecff1`",
+   "description": "reading punched and scratched blank plates, corrected on the photo. A button that showed where to get the punch template was tried after `f6ecff1` and is taken out again here. Has everything from the builds below.",
+   "checked": "its features work on the 7-inch board, tried with the build just before this one, which only had the extra button. The smart card and the calculator are not tried on a board yet"
+  },
+  {
    "run": 52435373501,
    "commit": "f6ecff1d00938d67db32df8e395047a71af9b78e",
    "branch": "Guition_7_SmartCard",
