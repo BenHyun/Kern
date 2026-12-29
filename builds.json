@@ -1,6 +1,15 @@
 {
  "builds": [
   {
+   "run": 52503068808,
+   "commit": "ee302b46733d688e6d9d43dc36263491b60d1718",
+   "branch": "Guition_7_SmartCard",
+   "folder": "2026-12-29_1940_ee302b4",
+   "title": "Goldfish forgets a seed it was shown twice",
+   "description": "Kern and Goldfish in one ZIP. A SeedQR shown to Goldfish's Scan QR while a seed was loaded stayed in memory after Forget seed; now it doesn't. With [Goldfish e06100d](https://github.com/BenHyun/goldfish/commit/e06100da4286366f640c8442be7d9e0ae85c9910). Kern is the same as in `0c12a3a`.",
+   "checked": "with Goldfish on the 7-inch board, the seed check finds nothing after Forget seed. The smart card is not tried with a real card yet"
+  },
+  {
    "run": 52476038383,
    "commit": "0c12a3add52be0338774305636561f68e4ad4804",
    "branch": "Guition_7_SmartCard",
