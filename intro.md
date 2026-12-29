@@ -1,6 +1,6 @@
 # Firmware builds
 
-Firmware built from this fork of Kern, newest first. The source is on [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7), and [the main page](https://github.com/BenHyun/Kern#what-this-fork-adds) explains every commit.
+Firmware built from this fork of Kern, newest first. The source is on [`Guition_7`](https://github.com/BenHyun/Kern/tree/Guition_7), or for the newest on [`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard), and [the main page](https://github.com/BenHyun/Kern#what-this-fork-adds) explains every commit.
 
 {latest}
 

@@ -1,6 +1,15 @@
 {
  "builds": [
   {
+   "run": 52435373501,
+   "commit": "f6ecff1d00938d67db32df8e395047a71af9b78e",
+   "branch": "Guition_7_SmartCard",
+   "folder": "2026-12-29_1149_f6ecff1",
+   "title": "Punched and scratched blank plates, corrected on the photo",
+   "description": "reads really punched blank plates, also with scratches, and shows the photo with a ring around every dot read, where a tap adds or removes one. Also has mnemonics on a smart card in a USB reader, the calculator that hides the device (off by default) and no crash output of RAM. Has everything from the builds below.",
+   "checked": "reading punched plates works on the 7-inch board, unless the shadows are strong. The smart card and the calculator are not tried on a board yet"
+  },
+  {
    "run": 51704027527,
    "commit": "b3ea075e6b34b41b693ecdf8ada2b17d53baa2dc",
    "branch": "Guition_7",
