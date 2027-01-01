@@ -24,6 +24,7 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 | Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
 | Calculator cover ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only in the simulator and automatic tests |
 | Kern and Goldfish on one board ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | On the board |
+| USB sticks, also with BitLocker: reading text and Excel, encrypted backup ([`Guition_7_USB`](https://github.com/BenHyun/Kern/tree/Guition_7_USB) branch) | Only with a simulated stick and disk images made by Windows |
 
 To build one yourself, open [Build firmware](https://github.com/BenHyun/Kern/actions/workflows/build-firmware.yml), choose **Run workflow** and what to build: Kern, Goldfish, or both in one ZIP. The ZIP is at the bottom of the finished run.
 
@@ -33,7 +34,7 @@ Ready-built firmware of every version, with its commit, build time and descripti
 
 ### Commit by commit
 
-Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15 to 19 from 2026-12-27, the later ones from 2026-12-28 and 2026-12-29.
+Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15 to 19 from 2026-12-27, the later ones from 2026-12-28 and 2026-12-29, 34 from 2027-01-01.
 
 1. **Read 50 dice from one photo to make a mnemonic** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
    Adds a camera button to the dice page. It reads only the top faces of dice that lie scattered or touch each other, and leaves out the dots on their sides. The numbers are shown on the photo, where each one can be corrected, removed or added; uncertain dice are orange. Rolls are used in the order they lie, never sorted by value, which would lose entropy.<br>
@@ -137,6 +138,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 33. **Show what the seed check found** ([`ee302b4`](https://github.com/BenHyun/Kern/commit/ee302b46733d688e6d9d43dc36263491b60d1718), on the `Guition_7_SmartCard` branch)<br>
     Each place in memory is listed with the value found there and the words it stands for, instead of addresses only.<br>
     Main files: `tools/seed_check/seeds.py`, `tools/seed_check/page.html`
+34. **Read USB sticks, also locked with BitLocker, and back up to them** ([`f65c042`](https://github.com/BenHyun/Kern/commit/f65c0421057a8ee62a94a585e37262e3b3775c35), on the [`Guition_7_USB`](https://github.com/BenHyun/Kern/tree/Guition_7_USB) branch)<br>
+   **Load Mnemonic > From USB Stick** opens a stick with FAT32 or exFAT. One locked with BitLocker asks for its password on Kern and is only read, never written to. Text files and Excel workbooks (`.xlsx`) are shown, a workbook one sheet at a time, and a mnemonic in them can be loaded after its fingerprint is compared with the one in the file. What is read stays in RAM and is overwritten when it is closed, the stick is pulled out or the session locks. **Back Up > Save to USB Stick** writes an encrypted backup to a plain stick. NTFS and `.xls` are not supported. Not tried on the board yet.<br>
+   Main files: `main/usb_stick`, `main/pages/shared/usb_stick_page.c`, `components/stick_fat`
 
 ---
 
