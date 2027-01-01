@@ -9,6 +9,7 @@
 #include "../../../ui/theme_widgets.h"
 #include "../../../utils/session_cleanup.h"
 #include "../../shared/smartcard_page.h"
+#include "../../shared/usb_stick_page.h"
 #include "../../store_mnemonic.h"
 #include "mnemonic_plate.h"
 #include "mnemonic_qr.h"
@@ -65,6 +66,18 @@ static const ui_page_ops_t smartcard_ops = {
     .destroy = smartcard_page_destroy,
 };
 
+static void usb_stick_nav_create(lv_obj_t *parent, void (*return_cb)(void),
+                                 void *arg) {
+  (void)arg;
+  usb_stick_page_create_for_backup(parent, return_cb);
+}
+static const ui_page_ops_t usb_stick_ops = {
+    .create = usb_stick_nav_create,
+    .show = usb_stick_page_show,
+    .hide = usb_stick_page_hide,
+    .destroy = usb_stick_page_destroy,
+};
+
 /* --- Menu callbacks --- */
 
 static void danger_confirm_cb(bool confirmed, void *user_data) {
@@ -92,6 +105,8 @@ static void menu_save_sd_cb(void) {
 }
 
 static void menu_smartcard_cb(void) { ui_nav_push(&smartcard_ops, NULL); }
+
+static void menu_usb_stick_cb(void) { ui_nav_push(&usb_stick_ops, NULL); }
 
 static void back_cb(void) {
   if (s.return_callback)
@@ -122,6 +137,8 @@ void backup_menu_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
                               menu_save_sd_cb);
   ui_menu_add_entry_with_icon(s.menu, LV_SYMBOL_USB, "Save to Smart Card",
                               menu_smartcard_cb);
+  ui_menu_add_entry_with_icon(s.menu, LV_SYMBOL_USB, "Save to USB Stick",
+                              menu_usb_stick_cb);
 }
 
 void backup_menu_page_show(void) {

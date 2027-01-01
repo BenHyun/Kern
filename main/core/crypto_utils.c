@@ -139,6 +139,18 @@ int crypto_aes_ecb_decrypt(const uint8_t key[CRYPTO_AES_KEY_SIZE],
                         NULL, 0, input, input_len, output);
 }
 
+int crypto_aes_ecb(const uint8_t *key, size_t key_len, bool encrypt,
+                   const uint8_t *input, size_t input_len, uint8_t *output) {
+  if (!key ||
+      (key_len != CRYPTO_AES128_KEY_SIZE && key_len != CRYPTO_AES_KEY_SIZE) ||
+      !input || !output || input_len == 0 ||
+      input_len % CRYPTO_AES_BLOCK_SIZE != 0) {
+    return CRYPTO_ERR_INVALID_ARG;
+  }
+  return aes_cipher_run(key, key_len, PSA_ALG_ECB_NO_PADDING, encrypt, NULL, 0,
+                        input, input_len, output);
+}
+
 /* --- AES-256-CBC --- */
 
 int crypto_aes_cbc_encrypt(const uint8_t key[CRYPTO_AES_KEY_SIZE],

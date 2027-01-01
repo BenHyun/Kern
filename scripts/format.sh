@@ -48,6 +48,7 @@ DIRS=(
     "$REPO_ROOT/components/deflate_codec"
     "$REPO_ROOT/components/k_quirc"
     "$REPO_ROOT/components/sd_card"
+    "$REPO_ROOT/components/stick_fat"
     "$REPO_ROOT/components/video"
     "$REPO_ROOT/components/esp_lcd_hx8394"
     "$REPO_ROOT/components/esp_lcd_jd9165"
@@ -77,7 +78,7 @@ for dir in "${DIRS[@]}"; do
             FAILED=true
         fi
     done < <(find "$dir" -type f \( -name "*.c" -o -name "*.h" \) -not -path "*/build/*" \
-        -not -name "stb_image.h" \
+        -not -name "stb_image.h" -not -path "*/stick_fat/fatfs/*" \
         -print0)
 done
 

@@ -104,3 +104,5 @@ CLAUDE.md
 main/core/test/kern_wally.o
 main/core/test/secret_alloc.o
 main/smartcard/test/test_smartcard
+main/usb_stick/test/test_usb_stick
+main/usb_stick/test/*.o

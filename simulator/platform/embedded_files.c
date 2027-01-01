@@ -14,3 +14,4 @@
 EMBED("guide_dice");
 EMBED("guide_metal_plate");
 EMBED("guide_blank_plate");
+EMBED("korean_font");

@@ -159,6 +159,15 @@ set(APP_UTIL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/globalplatform.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/seedkeeper_install.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/seedkeeper.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/bitlocker.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/key_stretch.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/seed_find.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/sheet.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/usb_stick.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/xlsx.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../components/stick_fat/stick_fat.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../components/stick_fat/fatfs/ff.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../components/stick_fat/fatfs/ffunicode.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/secure_memory/secure_memory.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/bip39_filter.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/calc.c
@@ -229,6 +238,7 @@ set(APP_UI_SOURCES
     ${APP_UI_DIR}/dropdown_page.c
     ${APP_UI_DIR}/input_helpers.c
     ${APP_UI_DIR}/keyboard.c
+    ${APP_UI_DIR}/korean_font.c
     ${APP_UI_DIR}/menu.c
     ${APP_UI_DIR}/nav.c
     ${APP_UI_DIR}/numeric_keypad.c
@@ -266,6 +276,7 @@ set(PLATFORM_SIM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/fake_card.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/fake_manager.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/sd_card_sim/sd_card_sim.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/stick_sim/stick_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/video_sim/video_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/video_sim/stb_image_impl.c
 )
@@ -363,6 +374,7 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/shared/sd_file_browser.c
     ${APP_PAGES_DIR}/shared/storage_browser.c
     ${APP_PAGES_DIR}/shared/text_input_scan.c
+    ${APP_PAGES_DIR}/shared/usb_stick_page.c
     ${APP_PAGES_DIR}/shared/wipe_flash_dialog.c
     # Top-level pages
     ${APP_PAGES_DIR}/capture_entropy.c
@@ -471,6 +483,7 @@ target_include_directories(kern_simulator PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/bip377/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/deflate_codec/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/k_quirc/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../components/stick_fat/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/k_quirc/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/cUR/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/video
@@ -482,6 +495,7 @@ target_include_directories(kern_simulator PRIVATE
 
 target_compile_definitions(kern_simulator PRIVATE
     SIMULATOR=1
+    FF_USE_MKFS=1                                       # For the pretend USB stick
     LV_CONF_INCLUDE_SIMPLE
     SIM_LCD_H_RES=${SIM_LCD_H_RES}
     SIM_LCD_V_RES=${SIM_LCD_V_RES}
@@ -601,6 +615,9 @@ get_target_property(cleanup_runtime_sources kern_simulator SOURCES)
 list(REMOVE_ITEM cleanup_runtime_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/src/main_sim.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../components/secure_memory/secure_memory.c")
+# A million SHA-256 rounds: too slow in a debug build.
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/key_stretch.c PROPERTIES COMPILE_OPTIONS -O2)
+
 add_library(kern_sim_runtime OBJECT ${cleanup_runtime_sources})
 foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES)
     get_target_property(runtime_${prop} kern_simulator ${prop})
@@ -743,5 +760,20 @@ if(NOT APPLE)
         string(REPLACE "x" ";" panel_size ${panel})
         add_test(NAME smartcard_${panel} COMMAND kern_sim_smartcard ${panel_size})
         set_tests_properties(smartcard_${panel} PROPERTIES TIMEOUT 90)
+    endforeach()
+
+    add_executable(kern_sim_usb_stick
+        tests/usb_stick.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_usb_stick PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_usb_stick PRIVATE -UNDEBUG)
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME usb_stick_${panel} COMMAND kern_sim_usb_stick ${panel_size})
+        set_tests_properties(usb_stick_${panel} PROPERTIES TIMEOUT 120)
     endforeach()
 endif()

@@ -16,6 +16,7 @@
 #include "../shared/mnemonic_editor.h"
 #include "../shared/qr_scanner.h"
 #include "../shared/smartcard_page.h"
+#include "../shared/usb_stick_page.h"
 #include "load_storage.h"
 #include "manual_input.h"
 #include "plate_scan.h"
@@ -49,6 +50,7 @@ static bool deliver_selected_mnemonic(const char *mnemonic,
     plate_scan_page_destroy();
     load_storage_page_destroy();
     smartcard_page_destroy();
+    usb_stick_page_destroy();
     destroy_manual_method_menu();
     load_menu_page_destroy();
   }
@@ -346,6 +348,33 @@ static void from_smartcard_cb(void) {
   }
 }
 
+/* --- Load from a USB stick --- */
+
+static void return_from_usb_stick_cb(void) {
+  usb_stick_page_destroy();
+  load_menu_page_show();
+}
+
+static void success_from_usb_stick_cb(void) {
+  usb_stick_page_destroy();
+  load_menu_page_destroy();
+  home_page_create(lv_screen_active());
+  home_page_show();
+}
+
+static void from_usb_stick_cb(void) {
+  load_menu_page_hide();
+  if (select_callback) {
+    usb_stick_page_create_for_selection(lv_screen_active(),
+                                        return_from_usb_stick_cb,
+                                        deliver_selected_mnemonic);
+  } else {
+    usb_stick_page_create_for_loading(lv_screen_active(),
+                                      return_from_usb_stick_cb,
+                                      success_from_usb_stick_cb);
+  }
+}
+
 static void back_cb(void) {
   void (*callback)(void) = return_callback;
   load_menu_page_hide();
@@ -387,6 +416,8 @@ static void create_load_menu(lv_obj_t *parent, void (*return_cb)(void),
                               from_sd_cb);
   ui_menu_add_entry_with_icon(load_menu, LV_SYMBOL_USB, "From Smart Card",
                               from_smartcard_cb);
+  ui_menu_add_entry_with_icon(load_menu, LV_SYMBOL_USB, "From USB Stick",
+                              from_usb_stick_cb);
   ui_menu_show(load_menu);
 }
 

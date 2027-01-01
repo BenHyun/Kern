@@ -74,6 +74,14 @@ crypto_aes_cbc_decrypt(const uint8_t key[CRYPTO_AES_KEY_SIZE],
                        const uint8_t iv[CRYPTO_AES_IV_SIZE],
                        const uint8_t *input, size_t input_len, uint8_t *output);
 
+/* --- For BitLocker volumes: AES of either key size, block by block --- */
+
+/* What its modes are made of. input and output must not overlap. Not for
+ * anything Kern designs itself. */
+KERN_WARN_UNUSED_RESULT int crypto_aes_ecb(const uint8_t *key, size_t key_len,
+                                           bool encrypt, const uint8_t *input,
+                                           size_t input_len, uint8_t *output);
+
 /* --- For smart cards: AES-128-CBC and HMAC-SHA1 --- */
 
 /* What the secure channel of a SeedKeeper card is made of. Not for anything
