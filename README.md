@@ -34,7 +34,7 @@ Ready-built firmware of every version, with its commit, build time and descripti
 
 ### Commit by commit
 
-Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15 to 19 from 2026-12-27, the later ones from 2026-12-28 and 2026-12-29, 34 from 2027-01-01.
+Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15 to 19 from 2026-12-27, the later ones from 2026-12-28 and 2026-12-29, 34 and 35 from 2027-01-01.
 
 1. **Read 50 dice from one photo to make a mnemonic** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
    Adds a camera button to the dice page. It reads only the top faces of dice that lie scattered or touch each other, and leaves out the dots on their sides. The numbers are shown on the photo, where each one can be corrected, removed or added; uncertain dice are orange. Rolls are used in the order they lie, never sorted by value, which would lose entropy.<br>
@@ -141,6 +141,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 34. **Read USB sticks, also locked with BitLocker, and back up to them** ([`f65c042`](https://github.com/BenHyun/Kern/commit/f65c0421057a8ee62a94a585e37262e3b3775c35), on the [`Guition_7_USB`](https://github.com/BenHyun/Kern/tree/Guition_7_USB) branch)<br>
    **Load Mnemonic > From USB Stick** opens a stick with FAT32 or exFAT. One locked with BitLocker asks for its password on Kern and is only read, never written to. Text files and Excel workbooks (`.xlsx`) are shown, a workbook one sheet at a time, and a mnemonic in them can be loaded after its fingerprint is compared with the one in the file. What is read stays in RAM and is overwritten when it is closed, the stick is pulled out or the session locks. **Back Up > Save to USB Stick** writes an encrypted backup to a plain stick. NTFS and `.xls` are not supported. Commit [`638020c`](https://github.com/BenHyun/Kern/commit/638020caff51e21f39d60b3d699def75237fe8af) only lets its tests build with mbedTLS 3. Not tried on the board yet.<br>
    Main files: `main/usb_stick`, `main/pages/shared/usb_stick_page.c`, `components/stick_fat`
+35. **USB backups: a typed file name, and the fingerprint inside** ([`25a82c0`](https://github.com/BenHyun/Kern/commit/25a82c098f22479e85e5cadd2fac9489d33938cc), on the `Guition_7_USB` branch)<br>
+   **Save to USB Stick** always asks for the name of the file. The wallet's master fingerprint is saved with the words, inside the encryption, and is compared when they are loaded; with a passphrase it is that wallet's fingerprint. Files without one still load. Older Kern versions and other programs for the same encryption format do not read the words of the new files.<br>
+   Main files: `main/qr/seedqr.c`, `main/pages/shared/usb_stick_page.c`, `main/pages/shared/kef_encrypt_page.c`
 
 ---
 
