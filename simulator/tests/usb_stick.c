@@ -1,10 +1,12 @@
 /* Opens made-up files on a pretend USB stick, and saves a backup, by touch. */
+#include "core/kef.h"
 #include "core/key.h"
 #include "drive.h"
 #include "pages/home/backup/backup_menu.h"
 #include "pages/load_mnemonic/load_menu.h"
 #include "pages/shared/usb_stick_page.h"
 #include "platform/stick_sim/stick_sim.h"
+#include "qr/seedqr.h"
 #include "ui/nav.h"
 #include "utils/session_cleanup.h"
 #include <stdio.h>
@@ -120,10 +122,32 @@ static void make_files(const char *fingerprint) {
 }
 
 static void encrypt_backup(void) {
-  wait_part("as backup ID?");
-  click("Yes");
+  type("File Name", "My wallet");
   type("Encryption Key", "made up key 1");
   type("Confirm Key", "made up key 1");
+}
+
+static void enter_key(const char *file) {
+  wait_for(file);
+  click(file);
+  wait_part("Enter Key");
+  lv_obj_t *field = NULL;
+  for (int i = 0; i < 500 && !field; i++) {
+    run_timers(10);
+    field = find(lv_screen_active(), &lv_textarea_class, NULL);
+  }
+  assert(field);
+  lv_textarea_set_text(field, "made up key 1");
+  lv_obj_send_event(find(lv_screen_active(), &lv_keyboard_class, NULL),
+                    LV_EVENT_READY, NULL);
+}
+
+static void open_backup(const char *file) {
+  usb_stick_page_create_for_selection(lv_screen_active(), returned,
+                                      select_mnemonic);
+  pass_text_guide();
+  selected[0] = '\0';
+  enter_key(file);
 }
 
 int main(int argc, char *argv[]) {
@@ -270,7 +294,8 @@ int main(int argc, char *argv[]) {
   usb_stick_page_create_for_backup(lv_screen_active(), returned);
   pass_text_guide();
   encrypt_backup();
-  wait_for("A backup with this ID is already on the stick. Overwrite it?");
+  wait_for("A file with this name is already on the stick, maybe of another "
+           "seed. Overwrite it?");
   SHOT("overwrite");
   click("Yes");
   wait_for("Saved");
@@ -296,25 +321,63 @@ int main(int argc, char *argv[]) {
   click("kern");
   wait_for("mnemonics");
   click("mnemonics");
-  snprintf(text, sizeof(text), "%s.kef", hex);
+  strcpy(text, "My_wallet.kef");
   wait_for(text);
   SHOT("backups");
-  click(text);
-  wait_part("Enter Key");
-  lv_obj_t *field = NULL;
-  for (int i = 0; i < 500 && !field; i++) {
-    run_timers(10);
-    field = find(lv_screen_active(), &lv_textarea_class, NULL);
-  }
-  assert(field);
-  SHOT("decrypt");
-  lv_textarea_set_text(field, "made up key 1");
-  lv_obj_send_event(find(lv_screen_active(), &lv_keyboard_class, NULL),
-                    LV_EVENT_READY, NULL);
+  enter_key(text);
+  wait_part("It is the same as in the file.");
+  wait_part(hex);
+  SHOT("backup_same");
   selected[0] = '\0';
+  click("Yes");
   for (int i = 0; i < 2000 && !selected[0]; i++)
     run_timers(10);
   assert(!strcmp(selected, WORDS));
+
+  /* One from before the fingerprint was inside */
+  size_t len = 0, kef_len = 0;
+  uint8_t *kef = NULL;
+  unsigned char *entropy = mnemonic_to_compact_seedqr(WORDS, &len);
+  assert(entropy);
+  assert(kef_encrypt((const uint8_t *)"old", 3, KEF_V20_GCM_E4,
+                     (const uint8_t *)"made up key 1", 13, 10000, entropy, len,
+                     &kef, &kef_len) == KEF_OK);
+  stick_sim_add_file("/old.kef", kef, kef_len);
+  free(entropy);
+  free(kef);
+  open_backup("old.kef");
+  for (int i = 0; i < 2000 && !selected[0]; i++)
+    run_timers(10);
+  assert(!strcmp(selected, WORDS));
+
+  /* One of a wallet with a passphrase, which is not in the backup */
+  key_unload();
+  assert(key_load_from_mnemonic(WORDS, "made up", false));
+  assert(key_get_fingerprint_hex(text));
+  assert(strcmp(text, hex));
+  usb_stick_page_create_for_backup(lv_screen_active(), returned);
+  pass_text_guide();
+  type("File Name", "phrase");
+  type("Encryption Key", "made up key 1");
+  type("Confirm Key", "made up key 1");
+  wait_for("Saved");
+  click("OK");
+  usb_stick_page_create_for_selection(lv_screen_active(), returned,
+                                      select_mnemonic);
+  pass_text_guide();
+  wait_for("kern");
+  click("kern");
+  wait_for("mnemonics");
+  click("mnemonics");
+  enter_key("phrase.kef");
+  wait_part("which is ANOTHER one");
+  wait_part(text);
+  SHOT("backup_another");
+  left = false;
+  selected[0] = '\0';
+  click("No");
+  run_timers(50);
+  assert(left && !selected[0]);
 
   /* NTFS, which Kern leaves alone */
   memcpy(stick_sim.image + 2048 * 512 + 3, "NTFS    ", 8);

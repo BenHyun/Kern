@@ -87,7 +87,8 @@ static struct {
   char fingerprints[SEED_FIND_MAX][HEX_LEN];
   uint8_t *envelope; // To save, or read
   size_t envelope_len;
-  char backup_id[64];
+  char backup_name[STORAGE_MAX_SANITIZED_ID_LEN + 1];
+  char backup_mfp[HEX_LEN];
 
   bool open; // The stick
   lv_timer_t *timer;
@@ -746,6 +747,8 @@ static void load_confirm_cb(bool confirmed, void *user_data) {
   (void)user_data;
   if (confirmed)
     later(hand_over);
+  else if (!s.text) // An encrypted backup, with no page behind the question
+    leave();
 }
 
 static void ask_to_load(size_t i) {
@@ -841,20 +844,30 @@ static void decrypt_return_cb(void) {
 }
 
 static void decrypted_cb(const uint8_t *data, size_t len) {
-  if (!s.select_cb) {
-    key_confirmation_page_create(lv_screen_active(), loaded_return_cb,
-                                 loaded_success_cb, (const char *)data, len);
-    key_confirmation_page_show();
-    kef_decrypt_page_destroy();
-    return;
-  }
+  char mfp[MNEMONIC_MFP_SIZE];
+  (void)mnemonic_mfp_split((const char *)data, len, mfp);
   char *mnemonic = mnemonic_qr_to_mnemonic((const char *)data, len, NULL);
   kef_decrypt_page_destroy();
-  if (mnemonic)
-    (void)s.select_cb(mnemonic, leave);
-  else
+  if (!mnemonic) {
     dialog_show_error_timeout("Could not read the mnemonic", leave, 0);
-  SECURE_FREE_STRING(mnemonic);
+    return;
+  }
+  forget_sheet();
+  s.found.mnemonics[0] = mnemonic;
+  s.found.count = 1;
+  s.chosen = 0;
+  if (!mfp[0]) { // Saved without one
+    hand_over();
+    return;
+  }
+  memcpy(s.found.fingerprints[0], mfp, sizeof(mfp));
+  s.found.fingerprint_count = 1;
+  if (key_mnemonic_fingerprint_hex(mnemonic, s.fingerprints[0])) {
+    ask_to_load(0);
+  } else {
+    forget_sheet();
+    dialog_show_error_timeout("Could not read the mnemonic", leave, 0);
+  }
 }
 
 // The stick is not needed any more.
@@ -887,7 +900,6 @@ static void encrypted(void) {
 
 static void encrypt_success_cb(const char *id, const uint8_t *envelope,
                                size_t len) {
-  char name[STORAGE_MAX_SANITIZED_ID_LEN + 1];
   free(s.envelope);
   s.envelope = malloc(len);
   if (!s.envelope) {
@@ -896,18 +908,18 @@ static void encrypt_success_cb(const char *id, const uint8_t *envelope,
   }
   memcpy(s.envelope, envelope, len);
   s.envelope_len = len;
-  snprintf(s.backup_id, sizeof(s.backup_id), "%s", id);
-  storage_sanitize_id(id, name, sizeof(name));
-  snprintf(s.file_path, sizeof(s.file_path), BACKUP_DIR "%s.kef", name);
+  storage_sanitize_id(id, s.backup_name, sizeof(s.backup_name));
+  snprintf(s.file_path, sizeof(s.file_path), BACKUP_DIR "%s.kef",
+           s.backup_name);
   s.next = encrypted;
 }
 
 static void encrypt(void) {
   char *mnemonic = NULL;
   size_t len = 0;
-  uint8_t *data = NULL;
-  if (key_get_mnemonic(&mnemonic))
-    data = mnemonic_to_compact_seedqr(mnemonic, &len);
+  char *data = NULL;
+  if (key_get_mnemonic(&mnemonic) && key_get_fingerprint_hex(s.backup_mfp))
+    data = mnemonic_with_mfp(mnemonic, s.backup_mfp, &len);
   SECURE_FREE_STRING(mnemonic);
   if (!data) {
     dialog_show_error_timeout("Could not read the mnemonic", s.return_cb, 0);
@@ -915,8 +927,9 @@ static void encrypt(void) {
   }
   clear_screen();
   s.encrypting = true;
-  kef_encrypt_page_create(lv_screen_active(), encrypt_return_cb,
-                          encrypt_success_cb, data, len, NULL, true);
+  kef_encrypt_page_create_named(lv_screen_active(), encrypt_return_cb,
+                                encrypt_success_cb, (const uint8_t *)data, len,
+                                STORAGE_MAX_SANITIZED_ID_LEN, true);
   SECURE_FREE_BUFFER(data, len);
 }
 
@@ -1003,7 +1016,8 @@ static void looked_for_backup(void) {
     save_confirm_cb(true, NULL);
   else if (s.status == STICK_OK)
     dialog_show_danger_confirm(
-        "A backup with this ID is already on the stick. Overwrite it?",
+        "A file with this name is already on the stick, maybe of another seed. "
+        "Overwrite it?",
         save_confirm_cb, NULL, DIALOG_STYLE_OVERLAY);
   else
     show_failure(s.status);
@@ -1015,11 +1029,12 @@ static void saved(void) {
     return;
   }
   forget_all();
-  char text[sizeof(s.backup_id) + 128];
+  char text[256];
   snprintf(text, sizeof(text),
-           "Encrypted backup saved to the USB stick as: %s\nChecked by reading "
-           "it back. You can take the stick out.",
-           s.backup_id);
+           "Encrypted backup saved to the USB stick as:\n%s.kef\nThe "
+           "fingerprint %s is inside, encrypted too.\nChecked by reading it "
+           "back. You can take the stick out.",
+           s.backup_name, s.backup_mfp);
   dialog_show_info("Saved", text, leave_dialog_cb, NULL, DIALOG_STYLE_OVERLAY);
 }
 
@@ -1103,8 +1118,8 @@ static void show_guide(void) {
   static const char *const backup_lines[] = {
       LV_SYMBOL_USB "  A plain USB stick with FAT32 or exFAT, not one that is "
                     "locked with BitLocker.",
-      LV_SYMBOL_EYE_CLOSE "  First choose a password. Kern encrypts the words "
-                          "with it, as for the SD card.",
+      LV_SYMBOL_EYE_CLOSE "  First choose a file name and a password. Kern "
+                          "encrypts the words and the fingerprint with it.",
       LV_SYMBOL_WARNING "  Then plug the stick into the USB port that does not "
                         "power Kern.",
       LV_SYMBOL_COPY "  Sticks can fail and passwords get lost. Keep another "

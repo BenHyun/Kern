@@ -68,6 +68,28 @@ int main(void) {
                   MNEMONIC_QR_COMPACT, ART_24);
   expect_mnemonic("plaintext words", ABOUT_12, strlen(ABOUT_12),
                   MNEMONIC_QR_PLAINTEXT, ABOUT_12);
+  TEST("words with a fingerprint");
+  size_t text_len = 0;
+  char mfp[MNEMONIC_MFP_SIZE];
+  char *text = mnemonic_with_mfp(ABOUT_12, "73C5DA0a", &text_len);
+  if (!text || text_len != strlen(ABOUT_12) + 14 ||
+      mnemonic_mfp_split(text, text_len, mfp) != strlen(ABOUT_12) ||
+      strcmp(mfp, "73c5da0a") != 0 ||
+      mnemonic_mfp_split(ABOUT_12, strlen(ABOUT_12), mfp) != strlen(ABOUT_12) ||
+      mfp[0] || mnemonic_mfp_split(text, text_len - 1, NULL) != text_len - 1 ||
+      mnemonic_mfp_split("\nMFP: 73c5da0a", 14, NULL) != 14 ||
+      mnemonic_with_mfp(ABOUT_12, "73c5da0", &(size_t){0}))
+    FAIL("wrong text or fingerprint");
+  else
+    PASS();
+  if (text) {
+    expect_mnemonic("words with a fingerprint read", text, text_len,
+                    MNEMONIC_QR_PLAINTEXT, ABOUT_12);
+    text[text_len - 1] = 'x';
+    expect_mnemonic("words with a bad fingerprint refused", text, text_len,
+                    MNEMONIC_QR_UNKNOWN, NULL);
+  }
+  free(text);
   expect_mnemonic("SeedQR with a bad checksum refused",
                   "000000000000000000000000000000000000000000000000", 48,
                   MNEMONIC_QR_SEEDQR, NULL);

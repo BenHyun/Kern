@@ -376,28 +376,46 @@ static void id_confirm_cb(bool confirmed, void *user_data) {
 
 /* ---------- Page lifecycle ---------- */
 
-void kef_encrypt_page_create(lv_obj_t *parent, void (*return_cb)(void),
-                             kef_encrypt_success_cb_t success_cb,
-                             const uint8_t *data, size_t data_len,
-                             const char *suggested_id, bool mnemonic_data) {
+/* Copies the data to encrypt. */
+static bool start(void (*return_cb)(void), kef_encrypt_success_cb_t success_cb,
+                  const uint8_t *data, size_t data_len, bool mnemonic_data) {
   session_cleanup_register(kef_encrypt_page_destroy);
-  (void)parent;
   if (!data || data_len == 0)
-    return;
+    return false;
 
   s.return_callback = return_cb;
   s.success_callback = success_cb;
 
-  /* Copy data to encrypt */
   s.data_copy = mnemonic_data ? kern_secret_alloc(data_len) : malloc(data_len);
   if (!s.data_copy) {
     dialog_show_error_timeout(mnemonic_data ? "Not enough internal RAM"
                                             : "Not enough memory",
                               return_cb, 0);
-    return;
+    return false;
   }
   memcpy(s.data_copy, data, data_len);
   s.data_copy_len = data_len;
+  return true;
+}
+
+void kef_encrypt_page_create_named(lv_obj_t *parent, void (*return_cb)(void),
+                                   kef_encrypt_success_cb_t success_cb,
+                                   const uint8_t *data, size_t data_len,
+                                   uint32_t max_length, bool mnemonic_data) {
+  (void)parent;
+  if (!start(return_cb, success_cb, data, data_len, mnemonic_data))
+    return;
+  create_overlay("File Name", "name", false, id_keyboard_ready_cb);
+  lv_textarea_set_max_length(s.text_input.textarea, max_length);
+}
+
+void kef_encrypt_page_create(lv_obj_t *parent, void (*return_cb)(void),
+                             kef_encrypt_success_cb_t success_cb,
+                             const uint8_t *data, size_t data_len,
+                             const char *suggested_id, bool mnemonic_data) {
+  (void)parent;
+  if (!start(return_cb, success_cb, data, data_len, mnemonic_data))
+    return;
 
   char msg[80];
 
