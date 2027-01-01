@@ -4,7 +4,7 @@
 #include <deflate_codec.h>
 #include <mbedtls/aes.h>
 #include <mbedtls/ccm.h>
-#include <mbedtls/sha256.h>
+#include <mbedtls/md.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stick_fat.h>
@@ -280,7 +280,8 @@ static size_t seal(const uint8_t with[32], uint8_t nonce, const uint8_t *key,
 }
 
 static void sha256(const uint8_t *data, size_t len, uint8_t out[32]) {
-  assert(!mbedtls_sha256_ret(data, len, out, 0));
+  assert(!mbedtls_md(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), data, len,
+                     out));
 }
 
 // The password in plain letters
