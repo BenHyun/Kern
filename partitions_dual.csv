@@ -1,0 +1,9 @@
+# Kern and Goldfish on one board (sdkconfig.dual). Everything but the app slots is
+# where partitions.csv has it, so settings and stored files survive the change.
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x11000,   0xD000,
+otadata,  data, ota,     0x1E000,   0x2000,
+ota_0,    app,  ota_0,   0x20000,   0x400000,
+ota_1,    app,  ota_1,   0x420000,  0x400000,
+goldfish, app,  ota_2,   0x820000,  0x400000,
+storage,  data, spiffs,  0xC20000,  0x3E0000,

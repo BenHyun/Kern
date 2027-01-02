@@ -124,6 +124,9 @@ set(SIM_SOURCES
     ${APP_UI_DIR}/theme_widgets.c
     ${APP_UI_DIR}/assets/kern_logo_lvgl.c
     ${APP_UI_DIR}/assets/kern_logo_font.c
+    ${APP_UI_DIR}/assets/calc_font_26.c
+    ${APP_UI_DIR}/assets/calc_font_40.c
+    ${APP_UI_DIR}/assets/calc_font_64.c
     ${APP_UI_DIR}/assets/icons_16.c
     ${APP_UI_DIR}/assets/icons_22.c
     ${APP_UI_DIR}/assets/icons_24.c
@@ -143,15 +146,36 @@ set(STUB_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/esp_idf_stubs/freertos_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/esp_idf_stubs/fw_update_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/esp_idf_stubs/secure_boot_sim.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/esp_idf_stubs/dual_boot_sim.c
 )
 
 # --- Application utilities ---
 set(APP_UTIL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/ui/display_cleanup.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/session_cleanup.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/card_keys.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/ccid.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/des.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/globalplatform.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/seedkeeper_install.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/smartcard/seedkeeper.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/bitlocker.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/key_stretch.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/seed_find.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/sheet.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/usb_stick.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/xlsx.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../components/stick_fat/stick_fat.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../components/stick_fat/fatfs/ff.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../components/stick_fat/fatfs/ffunicode.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/secure_memory/secure_memory.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/bip39_filter.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/calc.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/camera_pipeline.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/blob_grid.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/dice_detect.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/guide_dots.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/seed_plate.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/dice_quality.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/estimated_entropy.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/utf8.c
@@ -214,6 +238,7 @@ set(APP_UI_SOURCES
     ${APP_UI_DIR}/dropdown_page.c
     ${APP_UI_DIR}/input_helpers.c
     ${APP_UI_DIR}/keyboard.c
+    ${APP_UI_DIR}/korean_font.c
     ${APP_UI_DIR}/menu.c
     ${APP_UI_DIR}/nav.c
     ${APP_UI_DIR}/numeric_keypad.c
@@ -222,6 +247,7 @@ set(APP_UI_SOURCES
     ${APP_UI_DIR}/power.c
     ${APP_UI_DIR}/qr_grid_view.c
     ${APP_UI_DIR}/qr_widget.c
+    ${APP_UI_DIR}/word_grid.c
     ${APP_UI_DIR}/word_selector.c
     ${APP_UI_DIR}/wallet_source_picker.c
     ${APP_UI_DIR}/battery.c
@@ -246,7 +272,11 @@ option(SIM_WEBCAM "Enable webcam capture" OFF)
 set(PLATFORM_SIM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/bsp_sim/bsp_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/bsp_sim/pmic_sim.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/ccid_link_sim.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/fake_card.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/ccid_sim/fake_manager.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/sd_card_sim/sd_card_sim.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/stick_sim/stick_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/video_sim/video_sim.c
     ${CMAKE_CURRENT_SOURCE_DIR}/platform/video_sim/stb_image_impl.c
 )
@@ -294,16 +324,20 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/login/login_scan.c
     ${APP_PAGES_DIR}/login/login_settings.c
     ${APP_PAGES_DIR}/login/security_settings.c
+    ${APP_PAGES_DIR}/login/cover_settings.c
     ${APP_PAGES_DIR}/login/secure_boot_page.c
     ${APP_PAGES_DIR}/login/about.c
     # Load mnemonic
     ${APP_PAGES_DIR}/load_mnemonic/load_menu.c
     ${APP_PAGES_DIR}/load_mnemonic/load_storage.c
     ${APP_PAGES_DIR}/load_mnemonic/manual_input.c
+    ${APP_PAGES_DIR}/load_mnemonic/plate_photo.c
+    ${APP_PAGES_DIR}/load_mnemonic/plate_scan.c
     ${APP_PAGES_DIR}/load_mnemonic/word_numbers_input.c
     # New mnemonic
     ${APP_PAGES_DIR}/new_mnemonic/new_mnemonic_menu.c
     ${APP_PAGES_DIR}/new_mnemonic/dice_rolls.c
+    ${APP_PAGES_DIR}/new_mnemonic/dice_scan.c
     ${APP_PAGES_DIR}/new_mnemonic/entropy_from_camera.c
     # Home
     ${APP_PAGES_DIR}/home/home.c
@@ -314,17 +348,23 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/home/public_key.c
     ${APP_PAGES_DIR}/home/backup/backup_menu.c
     ${APP_PAGES_DIR}/home/backup/mnemonic_qr.c
+    ${APP_PAGES_DIR}/home/backup/mnemonic_plate.c
     ${APP_PAGES_DIR}/home/backup/mnemonic_words.c
     # Settings
     ${APP_PAGES_DIR}/settings/descriptor_manager.c
     ${APP_PAGES_DIR}/settings/wallet_settings.c
     ${APP_PAGES_DIR}/settings/registered_descriptors.c
     ${APP_PAGES_DIR}/settings/firmware_update.c
+    ${APP_PAGES_DIR}/settings/erase_sd_page.c
     ${APP_PAGES_DIR}/settings/self_test_page.c
     # Shared pages
     ${APP_PAGES_DIR}/bip_flow/bip388.c
     ${APP_PAGES_DIR}/bip_flow/bip_flow.c
     ${APP_PAGES_DIR}/shared/address_checker.c
+    ${APP_PAGES_DIR}/shared/photo_capture.c
+    ${APP_PAGES_DIR}/shared/photo_guide.c
+    ${APP_PAGES_DIR}/shared/smartcard_page.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/platform/embedded_files.c
     ${APP_PAGES_DIR}/shared/descriptor_loader.c
     ${APP_PAGES_DIR}/shared/kef_decrypt_page.c
     ${APP_PAGES_DIR}/shared/kef_encrypt_page.c
@@ -335,12 +375,15 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/shared/sd_file_browser.c
     ${APP_PAGES_DIR}/shared/storage_browser.c
     ${APP_PAGES_DIR}/shared/text_input_scan.c
+    ${APP_PAGES_DIR}/shared/usb_stick_page.c
     ${APP_PAGES_DIR}/shared/wipe_flash_dialog.c
     # Top-level pages
     ${APP_PAGES_DIR}/capture_entropy.c
     ${APP_PAGES_DIR}/disclaimer.c
+    ${APP_PAGES_DIR}/firmware_choice.c
     ${APP_PAGES_DIR}/load_descriptor_storage.c
     ${APP_PAGES_DIR}/passphrase.c
+    ${APP_PAGES_DIR}/cover.c
     ${APP_PAGES_DIR}/screensaver.c
     ${APP_PAGES_DIR}/session_lock.c
     ${APP_PAGES_DIR}/store_descriptor.c
@@ -357,12 +400,19 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/load/load.c
 )
 
+set(APP_ASSETS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../main/ui/assets)
+file(GLOB EMBEDDED_ASSETS ${APP_ASSETS_DIR}/*.z)
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/platform/embedded_files.c PROPERTIES
+    COMPILE_DEFINITIONS "ASSETS_DIR=\"${APP_ASSETS_DIR}\""
+    OBJECT_DEPENDS "${EMBEDDED_ASSETS}")
+
 # --- QR + k_quirc + cUR ---
 set(QR_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/seedqr.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/parser.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/export.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/scanner_engine.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../main/qr/dot_qr.c
 )
 
 file(GLOB KQUIRC_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/../components/k_quirc/src/*.c)
@@ -434,6 +484,7 @@ target_include_directories(kern_simulator PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/bip377/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/deflate_codec/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/k_quirc/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/../components/stick_fat/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/k_quirc/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/cUR/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../components/video
@@ -445,6 +496,7 @@ target_include_directories(kern_simulator PRIVATE
 
 target_compile_definitions(kern_simulator PRIVATE
     SIMULATOR=1
+    FF_USE_MKFS=1                                       # For the pretend USB stick
     LV_CONF_INCLUDE_SIMPLE
     SIM_LCD_H_RES=${SIM_LCD_H_RES}
     SIM_LCD_V_RES=${SIM_LCD_V_RES}
@@ -564,6 +616,9 @@ get_target_property(cleanup_runtime_sources kern_simulator SOURCES)
 list(REMOVE_ITEM cleanup_runtime_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/src/main_sim.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../components/secure_memory/secure_memory.c")
+# A million SHA-256 rounds: too slow in a debug build.
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/../main/usb_stick/key_stretch.c PROPERTIES COMPILE_OPTIONS -O2)
+
 add_library(kern_sim_runtime OBJECT ${cleanup_runtime_sources})
 foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES)
     get_target_property(runtime_${prop} kern_simulator ${prop})
@@ -625,4 +680,116 @@ if(NOT APPLE)
     target_link_options(kern_sim_bip_flow PRIVATE -Wl,--wrap=qr_viewer_page_create_with_binary)
     add_test(NAME bip_flow COMMAND kern_sim_bip_flow)
     set_tests_properties(bip_flow PROPERTIES TIMEOUT 30)
+
+    add_executable(kern_sim_dice_scan
+        tests/dice_scan.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_dice_scan PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_dice_scan PRIVATE -UNDEBUG)
+    set(DICE_FIXTURES ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/test/fixtures)
+    # A tall, a square and a landscape panel
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME dice_scan_${panel} COMMAND kern_sim_dice_scan
+            ${DICE_FIXTURES}/dice_overhead.jpg ${DICE_FIXTURES}/dice_overhead.txt ${panel_size})
+        set_tests_properties(dice_scan_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
+
+    add_executable(kern_sim_plate_scan
+        tests/plate_scan.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_plate_scan PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_plate_scan PRIVATE -UNDEBUG)
+    set(PLATE_FIXTURES ${CMAKE_CURRENT_SOURCE_DIR}/../main/utils/test/fixtures)
+    # A tall, a square and a landscape panel
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME plate_scan_${panel} COMMAND kern_sim_plate_scan
+            ${PLATE_FIXTURES} ${panel_size})
+        set_tests_properties(plate_scan_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
+
+    add_executable(kern_sim_cover
+        tests/cover.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_cover PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_cover PRIVATE -UNDEBUG)
+    # A small, a tall, a square and a landscape panel
+    foreach(panel 320x480 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME cover_${panel} COMMAND kern_sim_cover ${panel_size})
+        set_tests_properties(cover_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
+
+    add_executable(kern_sim_firmware_choice
+        tests/firmware_choice.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_firmware_choice PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_firmware_choice PRIVATE -UNDEBUG)
+    foreach(panel 480x800 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME firmware_choice_${panel} COMMAND kern_sim_firmware_choice ${panel_size})
+        set_tests_properties(firmware_choice_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
+
+    add_executable(kern_sim_smartcard
+        tests/smartcard.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_smartcard PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_smartcard PRIVATE -UNDEBUG)
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME smartcard_${panel} COMMAND kern_sim_smartcard ${panel_size})
+        set_tests_properties(smartcard_${panel} PROPERTIES TIMEOUT 90)
+    endforeach()
+
+    add_executable(kern_sim_usb_stick
+        tests/usb_stick.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_usb_stick PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_usb_stick PRIVATE -UNDEBUG)
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME usb_stick_${panel} COMMAND kern_sim_usb_stick ${panel_size})
+        set_tests_properties(usb_stick_${panel} PROPERTIES TIMEOUT 120)
+    endforeach()
+
+    add_executable(kern_sim_erase_sd
+        tests/erase_sd.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_erase_sd PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_erase_sd PRIVATE -UNDEBUG)
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME erase_sd_${panel} COMMAND kern_sim_erase_sd ${panel_size})
+        set_tests_properties(erase_sd_${panel} PROPERTIES TIMEOUT 60)
+    endforeach()
 endif()

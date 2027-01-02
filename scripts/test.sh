@@ -31,6 +31,18 @@ make -C "$REPO_ROOT/main/pages/bip_flow/test" run
 echo "Running core tests..."
 make -C "$REPO_ROOT/main/core/test" run
 
+echo "Running dice detector tests..."
+make -C "$REPO_ROOT/main/utils/test" run
+
+echo "Running smart card tests..."
+make -C "$REPO_ROOT/main/smartcard/test" run
+
+echo "Running USB stick tests..."
+make -C "$REPO_ROOT/main/usb_stick/test" run
+
+echo "Running SD card erase tests..."
+make -C "$REPO_ROOT/components/sd_card/test" run
+
 echo "Running k_quirc tests..."
 K_QUIRC_TEST_DIR="$REPO_ROOT/components/k_quirc/test"
 cmake -S "$K_QUIRC_TEST_DIR" -B "$K_QUIRC_TEST_DIR/build" -DK_QUIRC_SANITIZE=OFF

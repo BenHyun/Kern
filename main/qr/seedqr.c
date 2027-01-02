@@ -152,6 +152,53 @@ char *mnemonic_qr_seedqr_to_mnemonic(const char *data, size_t len) {
   return mnemonic;
 }
 
+#define MFP_LINE "\nMFP: "
+#define MFP_LINE_LEN (sizeof(MFP_LINE) - 1 + MNEMONIC_MFP_SIZE - 1)
+
+static bool is_mfp(const char *text) {
+  for (size_t i = 0; i < MNEMONIC_MFP_SIZE - 1; i++)
+    if (!isxdigit((unsigned char)text[i]))
+      return false;
+  return true;
+}
+
+char *mnemonic_with_mfp(const char *mnemonic, const char *mfp,
+                        size_t *out_len) {
+  if (!mnemonic || !mfp || !out_len || !is_mfp(mfp)) {
+    return NULL;
+  }
+  size_t size = strlen(mnemonic) + MFP_LINE_LEN + 1;
+  char *text = kern_secret_alloc(size);
+  if (!text) {
+    return NULL;
+  }
+  snprintf(text, size, "%s" MFP_LINE "%.8s", mnemonic, mfp);
+  *out_len = size - 1;
+  return text;
+}
+
+size_t mnemonic_mfp_split(const char *data, size_t len,
+                          char mfp[MNEMONIC_MFP_SIZE]) {
+  if (mfp) {
+    mfp[0] = '\0';
+  }
+  if (!data || len <= MFP_LINE_LEN) {
+    return len;
+  }
+  const char *line = data + len - MFP_LINE_LEN;
+  const char *digits = line + sizeof(MFP_LINE) - 1;
+  if (memcmp(line, MFP_LINE, sizeof(MFP_LINE) - 1) != 0 || !is_mfp(digits)) {
+    return len;
+  }
+  if (mfp) {
+    for (size_t i = 0; i < MNEMONIC_MFP_SIZE - 1; i++) {
+      mfp[i] = (char)tolower((unsigned char)digits[i]);
+    }
+    mfp[MNEMONIC_MFP_SIZE - 1] = '\0';
+  }
+  return len - MFP_LINE_LEN;
+}
+
 char *mnemonic_qr_to_mnemonic(const char *data, size_t len,
                               mnemonic_qr_format_t *format_out) {
   if (!data || len == 0) {
@@ -161,6 +208,7 @@ char *mnemonic_qr_to_mnemonic(const char *data, size_t len,
     return NULL;
   }
 
+  len = mnemonic_mfp_split(data, len, NULL);
   mnemonic_qr_format_t format = mnemonic_qr_detect_format(data, len);
   if (format_out) {
     *format_out = format;

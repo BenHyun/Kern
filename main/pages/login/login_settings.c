@@ -9,6 +9,7 @@
 #include "../../ui/session.h"
 #include "../../ui/theme_widgets.h"
 #include "../../utils/session_cleanup.h"
+#include "../settings/erase_sd_page.h"
 #include "../settings/firmware_update.h"
 #include "../settings/self_test_page.h"
 #include "security_settings.h"
@@ -143,6 +144,18 @@ static void firmware_update_cb(void) {
   firmware_update_page_show();
 }
 
+// ── Erase SD card ──
+
+static void erase_sd_return_cb(void) {
+  erase_sd_page_destroy();
+  ui_menu_show(settings_menu);
+}
+
+static void erase_sd_cb(void) {
+  ui_menu_hide(settings_menu);
+  erase_sd_page_create(lv_screen_active(), erase_sd_return_cb);
+}
+
 // ── Self test ──
 
 static void self_test_return_cb(void) {
@@ -185,6 +198,7 @@ void login_settings_page_create(lv_obj_t *parent, void (*return_cb)(void)) {
   ui_menu_add_entry(settings_menu, "Screen Brightness", brightness_cb);
   ui_menu_add_entry(settings_menu, "Screensaver", screensaver_cb);
   ui_menu_add_entry(settings_menu, "Firmware Update", firmware_update_cb);
+  ui_menu_add_entry(settings_menu, "Erase SD Card", erase_sd_cb);
   ui_menu_add_entry(settings_menu, "Self Test", self_test_cb);
 }
 
@@ -196,6 +210,7 @@ void login_settings_page_destroy(void) {
   session_cleanup_unregister(login_settings_page_destroy);
   security_settings_page_destroy();
   self_test_page_destroy();
+  erase_sd_page_destroy();
   destroy_brightness_page();
   destroy_screensaver_page();
   if (settings_menu) {

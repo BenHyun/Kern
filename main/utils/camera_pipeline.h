@@ -18,6 +18,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// Turns a camera frame upright on its way to the screen.
+#if CONFIG_KERN_CAMERA_ROTATE_180
+#define CAMERA_UPRIGHT_ROTATION PPA_SRM_ROTATION_ANGLE_180
+#else
+#define CAMERA_UPRIGHT_ROTATION PPA_SRM_ROTATION_ANGLE_0
+#endif
+
 /**
  * @brief Frame callback invoked on the camera task while the pipeline is open.
  *

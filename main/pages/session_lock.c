@@ -10,7 +10,9 @@
 #include "../ui/session.h"
 #include "../utils/session_cleanup.h"
 #include "../utils/worker_task.h"
+#include "cover.h"
 #include "disclaimer.h"
+#include "firmware_choice.h"
 #include "login/login.h"
 #include "pin/pin_page.h"
 #include "screensaver.h"
@@ -27,12 +29,14 @@ static bool device_locked = false;
 
 static void login_now(void) { login_page_create(lv_screen_active()); }
 
+static void choose_firmware(void) { firmware_choice_gate(login_now); }
+
 // Gating the login page rather than boot itself keeps the disclaimer
 // unskippable: an idle timeout at the dialog locks the device, and the login
 // page it eventually returns to is behind the same gate.
 static void unlock_finished(void) {
   device_locked = false;
-  disclaimer_gate(login_now);
+  disclaimer_gate(choose_firmware);
 }
 
 // ---------------------------------------------------------------------------
@@ -127,6 +131,41 @@ static void __attribute__((noinline)) scrub_unused_stack(void) {
 static void scrub_unused_stack(void) {}
 #endif
 
+// ---------------------------------------------------------------------------
+// Calculator cover (cover.h). When the owner has set a code it stands in for
+// everything that shows what the device is before it is opened: the logo at
+// start, the screensaver and the lock face.
+// ---------------------------------------------------------------------------
+
+/* Someone playing with the calculator keeps the device active, which must not
+ * keep the session behind it open. */
+static lv_timer_t *away_timer = NULL;
+
+static void stop_away_timer(void) {
+  if (away_timer)
+    lv_timer_delete(away_timer);
+  away_timer = NULL;
+}
+
+static void session_expired_handler(void);
+
+static void away_timer_cb(lv_timer_t *timer) {
+  (void)timer;
+  session_expired_handler();
+}
+
+static void remove_cover(void) {
+  stop_away_timer();
+  cover_destroy();
+}
+
+static void cover_session(void) {
+  cover_create(stop_away_timer);
+  uint32_t timeout_sec = settings_get_session_timeout();
+  if (timeout_sec)
+    away_timer = lv_timer_create(away_timer_cb, timeout_sec * 1000, NULL);
+}
+
 void session_lock_now(void) {
   // A locked device may still have a partially entered PIN to discard.
   device_locked = true;
@@ -134,14 +173,18 @@ void session_lock_now(void) {
   // statics would dangle and the lock-face create below would touch freed
   // objects.
   screensaver_destroy();
+  remove_cover();
   // Workers never call LVGL. Join them before deleting poll timers or buffers.
   worker_task_wait();
   session_cleanup_run();
   wallet_unload();
   lv_obj_clean(lv_screen_active());
   ui_display_scrub();
-  screensaver_create(lv_screen_active(), lock_dismissed_cb,
-                     pin_is_configured() ? "Locked" : "Unloaded");
+  if (cover_is_enabled())
+    cover_create(lock_dismissed_cb);
+  else
+    screensaver_create(lv_screen_active(), lock_dismissed_cb,
+                       pin_is_configured() ? "Locked" : "Unloaded");
   // Finish the clean frame before attempting power-off (USB can keep us on).
   lv_obj_invalidate(lv_screen_active());
   lv_refr_now(NULL);
@@ -150,6 +193,7 @@ void session_lock_now(void) {
 
 void session_lock_dismiss(void) {
   screensaver_destroy();
+  remove_cover();
   lock_dismissed_cb();
 }
 
@@ -160,9 +204,12 @@ static void session_expired_handler(void) {
 }
 
 static void screensaver_trigger_handler(void) {
-  if (screensaver_is_active())
+  if (screensaver_is_active() || cover_is_active())
     return;
-  screensaver_create(lv_screen_active(), NULL, NULL);
+  if (cover_is_enabled())
+    cover_session();
+  else
+    screensaver_create(lv_screen_active(), NULL, NULL);
 }
 
 void session_lock_reload_settings(void) {
@@ -176,6 +223,11 @@ void session_lock_init(void) {
 }
 
 void session_lock_boot_gate(lv_obj_t *screen) {
+  if (cover_is_enabled()) {
+    device_locked = true;
+    cover_create(lock_dismissed_cb);
+    return;
+  }
   if (pin_is_configured()) {
     device_locked = true;
     pin_page_create(screen, PIN_PAGE_UNLOCK, post_unlock_cb, NULL);

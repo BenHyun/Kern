@@ -44,7 +44,8 @@ mnemonic_qr_format_t mnemonic_qr_detect_format(const char *data, size_t len);
  * @brief Convert QR code data to a BIP39 mnemonic phrase
  *
  * Automatically detects the format and converts to a space-separated
- * mnemonic phrase. Supports plaintext, Compact SeedQR, and SeedQR formats.
+ * mnemonic phrase. Supports plaintext, Compact SeedQR, and SeedQR formats,
+ * each with or without the line of mnemonic_with_mfp().
  *
  * @param data QR code data (may be binary or text)
  * @param len Length of the data in bytes
@@ -55,6 +56,29 @@ mnemonic_qr_format_t mnemonic_qr_detect_format(const char *data, size_t len);
 KERN_WARN_UNUSED_RESULT char *
 mnemonic_qr_to_mnemonic(const char *data, size_t len,
                         mnemonic_qr_format_t *format_out);
+
+#define MNEMONIC_MFP_SIZE 9 /**< 8 hex digits and the end */
+
+/**
+ * @brief The mnemonic and, on a line of its own, the master fingerprint of its
+ *        wallet: "word word ...\nMFP: 0123abcd"
+ *
+ * @param mfp 8 hex digits. With a passphrase it is that wallet's, which the
+ *            mnemonic alone does not give.
+ * @param out_len Its length, without an end
+ * @return Allocated text (caller must wipe and free), or NULL on failure
+ */
+KERN_WARN_UNUSED_RESULT char *
+mnemonic_with_mfp(const char *mnemonic, const char *mfp, size_t *out_len);
+
+/**
+ * @brief Length of the data without the line of mnemonic_with_mfp()
+ *
+ * @param mfp Receives the fingerprint, in lower case, or "" if there is none.
+ *            May be NULL.
+ */
+size_t mnemonic_mfp_split(const char *data, size_t len,
+                          char mfp[MNEMONIC_MFP_SIZE]);
 
 /**
  * @brief Convert Compact SeedQR binary data to mnemonic

@@ -190,3 +190,41 @@ uint8_t *deflate_decompress_zlib_alloc(const uint8_t *source, size_t source_len,
                                        size_t *dest_len, size_t max_output) {
   return inflate_alloc(source, source_len, dest_len, MAX_WBITS, max_output);
 }
+
+/* The decoder keeps what it gave out, so its memory is wiped when freed. The
+ * size comes first, in room that keeps the alignment. */
+#define WIPED_HEAD 16
+
+static voidpf wiped_zalloc(voidpf opaque, uInt items, uInt size) {
+  size_t total = (size_t)items * size + WIPED_HEAD;
+  uint8_t *p = codec_zalloc(opaque, 1, (uInt)total);
+  if (!p)
+    return Z_NULL;
+  *(size_t *)(void *)p = total;
+  return p + WIPED_HEAD;
+}
+
+static void wiped_zfree(voidpf opaque, voidpf address) {
+  uint8_t *p = (uint8_t *)address - WIPED_HEAD;
+  size_t total = *(size_t *)(void *)p;
+  for (volatile uint8_t *at = p; total--; at++)
+    *at = 0;
+  codec_zfree(opaque, p);
+}
+
+bool deflate_decompress_raw_secret(const uint8_t *source, size_t source_len,
+                                   uint8_t *dest, size_t dest_len) {
+  if (!source || !dest || source_len > UINT_MAX || dest_len > UINT_MAX)
+    return false;
+  z_stream stream = {.zalloc = wiped_zalloc, .zfree = wiped_zfree};
+  if (inflateInit2(&stream, -MAX_WBITS) != Z_OK)
+    return false;
+  stream.next_in = (Bytef *)source;
+  stream.avail_in = (uInt)source_len;
+  stream.next_out = dest;
+  stream.avail_out = (uInt)dest_len;
+  int status = inflate(&stream, Z_FINISH);
+  bool ok = status == Z_STREAM_END && stream.avail_out == 0;
+  inflateEnd(&stream);
+  return ok;
+}

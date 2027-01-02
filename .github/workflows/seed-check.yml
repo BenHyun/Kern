@@ -1,0 +1,66 @@
+# The Windows package of tools/seed_check, and its tests.
+name: Seed check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/seed_check/**
+      - .github/workflows/seed-check.yml
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHON: "3.13.7"
+      OPENOCD_URL: https://github.com/espressif/openocd-esp32/releases/download/v0.12.0-esp32-20260831/openocd-esp32-win64-0.12.0-esp32-20260831.zip
+      OPENOCD_SHA256: d508bbe1d166e38415d57b495dd0409f46883251087433cfb3eabf513be93ff7
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Get the word list
+      run: git submodule update --init --depth 1 components/libwally-core/upstream
+    - name: Put the package together
+      run: |
+        $ErrorActionPreference = "Stop"
+        $out = "seed check"
+        Copy-Item -Recurse tools/seed_check $out
+        Remove-Item -Recurse "$out/test", "$out/.gitignore", "$out/.gitattributes"
+        Copy-Item components/libwally-core/upstream/src/data/wordlists/english.txt $out
+        "qrcodegen==1.8.0 --hash=sha256:06bf87021bc351f1c6e722ac67db8a059c4fe27bbfbca39ed7a9a2364abdd7a6" | Out-File -Encoding ascii qr.txt
+        pip install --no-deps --require-hashes --only-binary :all: --target "$out/lib" -r qr.txt
+        if ($LASTEXITCODE) { exit 1 }
+
+        Invoke-WebRequest $env:OPENOCD_URL -OutFile openocd.zip
+        if ((Get-FileHash openocd.zip).Hash -ne $env:OPENOCD_SHA256) { throw "OpenOCD has another hash" }
+        Expand-Archive openocd.zip $out
+
+        Invoke-WebRequest "https://www.python.org/ftp/python/$env:PYTHON/python-$env:PYTHON-embed-amd64.zip" -OutFile python.zip
+        Expand-Archive python.zip "$out/python"
+        $by = Get-AuthenticodeSignature "$out/python/python.exe"
+        if ($by.Status -ne "Valid" -or $by.SignerCertificate.Subject -notmatch "Python Software Foundation") { throw "python.exe is not signed by the PSF" }
+        Get-ChildItem $out
+    - name: Test the package
+      run: |
+        Copy-Item -Recurse tools/seed_check/test "seed check/test"
+        $env:OPENOCD = (Resolve-Path "seed check/openocd-esp32/bin/openocd.exe").Path
+        & "seed check/python/python.exe" "seed check/test/test_seed_check.py" -v
+        if ($LASTEXITCODE) { exit 1 }
+        Remove-Item -Recurse "seed check/test"
+        Get-ChildItem -Recurse "seed check" -Filter __pycache__ | Remove-Item -Recurse
+    - name: Without a board, the real OpenOCD must say it can't connect
+      run: |
+        $code = "import sys; sys.path.insert(0, r'seed check'); import seed_check, tempfile`ntry:`n  seed_check.read_ram(tempfile.mkdtemp(), print)`nexcept seed_check.Problem as p:`n  print(p.log); sys.exit(p.kind != 'connect')`nsys.exit(1)"
+        $code | Out-File -Encoding utf8 try.py
+        & "seed check/python/python.exe" try.py
+        if ($LASTEXITCODE) { exit 1 }
+    - name: The driver installer is still there
+      run: Invoke-WebRequest -Method Head https://dl.espressif.com/dl/idf-env/idf-env.exe | Select-Object StatusCode
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: seed-check-windows
+        path: seed check/
+        retention-days: 90

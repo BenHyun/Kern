@@ -10,6 +10,7 @@
 #include "../../utils/session_cleanup.h"
 #include "../pin/pin_page.h"
 #include "../pin/pin_settings.h"
+#include "cover_settings.h"
 #include "secure_boot_page.h"
 #include <lvgl.h>
 
@@ -111,6 +112,18 @@ static void secure_boot_cb(void) {
   secure_boot_page_show();
 }
 
+// ── Calculator cover ──
+
+static void cover_settings_return(void) {
+  cover_settings_page_destroy();
+  ui_menu_show(security_menu);
+}
+
+static void cover_settings_cb(void) {
+  ui_menu_hide(security_menu);
+  cover_settings_page_create(lv_screen_active(), cover_settings_return);
+}
+
 // ── Menu ──
 
 static void security_back_cb(void) {
@@ -130,6 +143,7 @@ static void rebuild_menu(void) {
     ui_menu_add_entry(security_menu, "Set Up PIN", setup_pin_cb);
   }
   ui_menu_add_entry(security_menu, "Session Timeout", show_timeout_page);
+  ui_menu_add_entry(security_menu, "Calculator Cover", cover_settings_cb);
   ui_menu_add_entry(security_menu, "Secure Boot", secure_boot_cb);
 }
 
@@ -149,6 +163,7 @@ void security_settings_page_show(void) { ui_menu_show(security_menu); }
 void security_settings_page_destroy(void) {
   session_cleanup_unregister(security_settings_page_destroy);
   pin_settings_page_destroy();
+  cover_settings_page_destroy();
   secure_boot_page_destroy();
   destroy_timeout_page();
   if (security_menu) {

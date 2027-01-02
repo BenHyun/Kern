@@ -12,12 +12,24 @@ kern_board_detect_from_kconfig()
 idf_component_register(
     SRCS ${SOURCES}
     INCLUDE_DIRS .
+    # Pictures of tools/guide_photos, for pages/shared/photo_guide.c, and
+    # the letters of tools/fonts/korean.py, for ui/korean_font.c
+    EMBED_FILES ui/assets/guide_dice.z ui/assets/guide_metal_plate.z
+                ui/assets/guide_blank_plate.z ui/assets/korean_font.z
     PRIV_REQUIRES lvgl ${KERN_BOARD_TOUCH} k_quirc esp_timer ${KERN_BOARD_REQUIRES}
                   libwally-core cUR sd_card bbqr deflate_codec video spiffs
                   nvs_flash efuse esp_hw_support esp_app_format mbedtls bip138 bip377
                   esp_driver_ppa app_update bootloader_support secure_memory bsp_common
-                  bus_timeout spi_flash
+                  bus_timeout spi_flash espressif__usb stick_fat
 )
+
+# A crash must never print or store RAM: it can hold seed or signing buffers.
+# Checked here so that no board, overlay or old local sdkconfig can bring it back.
+if(NOT CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT OR CONFIG_ESP_COREDUMP_ENABLE)
+    message(FATAL_ERROR
+        "Crash output is on. Set CONFIG_ESP_SYSTEM_PANIC_SILENT_REBOOT=y and "
+        "CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y, or delete the old sdkconfig.")
+endif()
 
 # Ignoring a warn_unused_result return is a build error, not a warning. The
 # k_quirc and cUR entry points carry the attribute and report failure that way

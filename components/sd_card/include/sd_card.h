@@ -56,6 +56,32 @@ esp_err_t sd_card_list_entries(const char *dir_path, char ***names_out,
 
 void sd_card_free_file_list(char **files, int count);
 
+/* The size of the card in the slot, whether or not its file system can be
+ * read. Unmounts it. ESP_ERR_NOT_FOUND without a card. */
+esp_err_t sd_card_capacity(uint64_t *bytes_out);
+
+typedef enum {
+  SD_CARD_ERASE_ERASING,
+  SD_CARD_ERASE_CHECKING,
+  SD_CARD_ERASE_OVERWRITING,
+  SD_CARD_ERASE_FORMATTING,
+} sd_card_erase_stage_t;
+
+/* Written by the erase, but for cancel, and read by another task. */
+typedef struct {
+  volatile sd_card_erase_stage_t stage;
+  volatile uint32_t done;
+  volatile uint32_t total;
+  volatile bool cancel;
+  volatile bool erased; /* the card is blank, whatever came after */
+} sd_card_erase_progress_t;
+
+/* Erases every sector of the card, whatever is on it, and formats it with
+ * FAT32. Takes seconds if the card's erase command works, and up to hours if
+ * the card has to be overwritten. A cancelled erase returns
+ * ESP_ERR_NOT_FINISHED and leaves the card partly erased. */
+esp_err_t sd_card_erase_all(sd_card_erase_progress_t *progress);
+
 #ifdef __cplusplus
 }
 #endif

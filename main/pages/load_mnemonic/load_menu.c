@@ -15,8 +15,11 @@
 #include "../shared/key_confirmation.h"
 #include "../shared/mnemonic_editor.h"
 #include "../shared/qr_scanner.h"
+#include "../shared/smartcard_page.h"
+#include "../shared/usb_stick_page.h"
 #include "load_storage.h"
 #include "manual_input.h"
+#include "plate_scan.h"
 #include "word_numbers_input.h"
 #include <lvgl.h>
 #include <stdio.h>
@@ -44,7 +47,10 @@ static bool deliver_selected_mnemonic(const char *mnemonic,
     mnemonic_editor_page_destroy();
     manual_input_page_destroy();
     word_numbers_input_page_destroy();
+    plate_scan_page_destroy();
     load_storage_page_destroy();
+    smartcard_page_destroy();
+    usb_stick_page_destroy();
     destroy_manual_method_menu();
     load_menu_page_destroy();
   }
@@ -146,6 +152,12 @@ static void return_from_word_numbers_cb(void) {
   show_manual_method_menu();
 }
 
+static void return_from_plate_cb(void) {
+  mnemonic_editor_page_destroy();
+  plate_scan_page_destroy();
+  load_menu_page_show();
+}
+
 static void destroy_manual_method_menu(void) {
   if (manual_method_menu) {
     ui_menu_destroy(manual_method_menu);
@@ -159,6 +171,7 @@ static void success_from_manual_input_cb(void) {
   mnemonic_editor_page_destroy();
   manual_input_page_destroy();
   word_numbers_input_page_destroy();
+  plate_scan_page_destroy();
   destroy_manual_method_menu();
   load_menu_page_destroy();
   home_page_create(lv_screen_active());
@@ -170,6 +183,22 @@ static void from_qr_code_cb(void) {
   qr_scanner_page_create(lv_screen_active(), return_from_qr_scanner_cb);
   qr_scanner_page_show();
 }
+
+static void open_plate_scan(bool blank) {
+  load_menu_page_hide();
+  if (select_callback) {
+    plate_scan_page_create_for_selection(
+        lv_screen_active(), blank, return_from_plate_cb,
+        deliver_selected_mnemonic, action_label);
+  } else {
+    plate_scan_page_create(lv_screen_active(), blank, return_from_plate_cb,
+                           success_from_manual_input_cb);
+  }
+}
+
+static void from_plate_cb(void) { open_plate_scan(false); }
+
+static void from_blank_plate_cb(void) { open_plate_scan(true); }
 
 static void start_words_input(int word_count) {
   ui_menu_hide(manual_method_menu);
@@ -292,6 +321,60 @@ static void from_sd_cb(void) {
   load_storage_page_show();
 }
 
+/* --- Load from a smart card --- */
+
+static void return_from_smartcard_cb(void) {
+  smartcard_page_destroy();
+  load_menu_page_show();
+}
+
+static void success_from_smartcard_cb(void) {
+  smartcard_page_destroy();
+  load_menu_page_destroy();
+  home_page_create(lv_screen_active());
+  home_page_show();
+}
+
+static void from_smartcard_cb(void) {
+  load_menu_page_hide();
+  if (select_callback) {
+    smartcard_page_create_for_selection(lv_screen_active(),
+                                        return_from_smartcard_cb,
+                                        deliver_selected_mnemonic);
+  } else {
+    smartcard_page_create_for_loading(lv_screen_active(),
+                                      return_from_smartcard_cb,
+                                      success_from_smartcard_cb);
+  }
+}
+
+/* --- Load from a USB stick --- */
+
+static void return_from_usb_stick_cb(void) {
+  usb_stick_page_destroy();
+  load_menu_page_show();
+}
+
+static void success_from_usb_stick_cb(void) {
+  usb_stick_page_destroy();
+  load_menu_page_destroy();
+  home_page_create(lv_screen_active());
+  home_page_show();
+}
+
+static void from_usb_stick_cb(void) {
+  load_menu_page_hide();
+  if (select_callback) {
+    usb_stick_page_create_for_selection(lv_screen_active(),
+                                        return_from_usb_stick_cb,
+                                        deliver_selected_mnemonic);
+  } else {
+    usb_stick_page_create_for_loading(lv_screen_active(),
+                                      return_from_usb_stick_cb,
+                                      success_from_usb_stick_cb);
+  }
+}
+
 static void back_cb(void) {
   void (*callback)(void) = return_callback;
   load_menu_page_hide();
@@ -323,10 +406,18 @@ static void create_load_menu(lv_obj_t *parent, void (*return_cb)(void),
                               from_qr_code_cb);
   ui_menu_add_entry_with_icon(load_menu, LV_SYMBOL_KEYBOARD,
                               "From Manual Input", from_manual_input_cb);
+  ui_menu_add_entry_with_icon(load_menu, LV_SYMBOL_IMAGE, "From Metal Plate",
+                              from_plate_cb);
+  ui_menu_add_entry_with_icon(load_menu, LV_SYMBOL_IMAGE, "From Blank Plate",
+                              from_blank_plate_cb);
   ui_menu_add_entry_with_icon(load_menu, LV_SYMBOL_DRIVE, "From Flash",
                               from_flash_cb);
   ui_menu_add_entry_with_icon(load_menu, ICON_SD_CARD, "From SD Card",
                               from_sd_cb);
+  ui_menu_add_entry_with_icon(load_menu, LV_SYMBOL_USB, "From Smart Card",
+                              from_smartcard_cb);
+  ui_menu_add_entry_with_icon(load_menu, LV_SYMBOL_USB, "From USB Stick",
+                              from_usb_stick_cb);
   ui_menu_show(load_menu);
 }
 

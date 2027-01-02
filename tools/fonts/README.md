@@ -21,3 +21,10 @@ scripts/bake_icons.sh
 
 If Pillow is already available in your Python environment, you can run
 `scripts/bake_icons.sh` directly.
+
+## Korean letters
+
+`main/ui/assets/korean_font.z` holds the 2350 letters of KS X 1001 and some
+signs, drawn from NanumGothic (SIL OFL 1.1, see `LICENSE-nanumgothic.txt`) and
+compressed. It shows names and text from a USB stick. The font itself is not in
+this repository; `korean.py` makes the asset from a copy of it.

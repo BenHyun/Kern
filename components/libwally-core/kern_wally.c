@@ -1,5 +1,7 @@
 #include "kern_wally.h"
 #include "secure_memory.h"
+#include <secp256k1.h>
+#include <secp256k1_ecdh.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -128,6 +130,29 @@ int kern_bip39_mnemonic_to_bytes(const struct words *words,
 }
 
 static kern_pbkdf2_sha512_fn bip39_pbkdf2;
+
+static int ecdh_copy_x(unsigned char *out, const unsigned char *x32,
+                       const unsigned char *y32, void *data) {
+  (void)y32;
+  (void)data;
+  memcpy(out, x32, 32);
+  return 1;
+}
+
+int kern_ecdh_x(const unsigned char *public_key, size_t public_key_len,
+                const unsigned char *private_key, unsigned char *out,
+                size_t len) {
+  const secp256k1_context *ctx = wally_get_secp_context();
+  secp256k1_pubkey point;
+  if (!public_key || !private_key || !out || len != 32)
+    return WALLY_EINVAL;
+  if (!ctx)
+    return WALLY_ENOMEM;
+  if (!secp256k1_ec_pubkey_parse(ctx, &point, public_key, public_key_len) ||
+      !secp256k1_ecdh(ctx, out, &point, private_key, ecdh_copy_x, NULL))
+    return WALLY_ERROR;
+  return WALLY_OK;
+}
 
 void kern_set_bip39_pbkdf2(kern_pbkdf2_sha512_fn fn) { bip39_pbkdf2 = fn; }
 
