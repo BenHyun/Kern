@@ -1,6 +1,15 @@
 {
  "builds": [
   {
+   "run": 53221375624,
+   "commit": "25a82c098f22479e85e5cadd2fac9489d33938cc",
+   "branch": "Guition_7_USB",
+   "folder": "2027-01-02_0913_25a82c0",
+   "title": "Reading USB sticks, also locked with BitLocker",
+   "description": "Kern and Goldfish in one ZIP. Load Mnemonic > From USB Stick opens a FAT32 or exFAT stick, also one locked with BitLocker, shows text files and Excel workbooks sheet by sheet and loads a seed from them. Back Up > Save to USB Stick writes an encrypted backup with a name you type and the wallet's fingerprint inside. With [Goldfish e06100d](https://github.com/BenHyun/goldfish/commit/e06100da4286366f640c8442be7d9e0ae85c9910). Has everything from the builds below.",
+   "checked": "reading a USB stick locked with BitLocker works on the 7-inch board. Saving a backup to a stick is not reported yet, and the smart card is not tried with a real card yet"
+  },
+  {
    "run": 52503068808,
    "commit": "ee302b46733d688e6d9d43dc36263491b60d1718",
    "branch": "Guition_7_SmartCard",
