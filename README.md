@@ -24,7 +24,8 @@ This fork adds the features below to the original [odudex/Kern](https://github.c
 | Mnemonics on a USB smart card ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only with simulated readers and cards |
 | Calculator cover ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | Only in the simulator and automatic tests |
 | Kern and Goldfish on one board ([`Guition_7_SmartCard`](https://github.com/BenHyun/Kern/tree/Guition_7_SmartCard) branch) | On the board |
-| USB sticks, also with BitLocker: reading text and Excel, encrypted backup ([`Guition_7_USB`](https://github.com/BenHyun/Kern/tree/Guition_7_USB) branch) | Only with a simulated stick and disk images made by Windows |
+| USB sticks, also with BitLocker: reading text and Excel, encrypted backup ([`Guition_7_USB`](https://github.com/BenHyun/Kern/tree/Guition_7_USB) branch) | Reading a stick locked with BitLocker: on the board. Backup to a stick: only with a simulated one |
+| Erasing a whole SD card ([`Guition_7_USB`](https://github.com/BenHyun/Kern/tree/Guition_7_USB) branch) | Only in the simulator and with pretend cards |
 
 To build one yourself, open [Build firmware](https://github.com/BenHyun/Kern/actions/workflows/build-firmware.yml), choose **Run workflow** and what to build: Kern, Goldfish, or both in one ZIP. The ZIP is at the bottom of the finished run.
 
@@ -34,7 +35,7 @@ Ready-built firmware of every version, with its commit, build time and descripti
 
 ### Commit by commit
 
-Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15 to 19 from 2026-12-27, the later ones from 2026-12-28 and 2026-12-29, 34 and 35 from 2027-01-01.
+Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15 to 19 from 2026-12-27, the later ones from 2026-12-28 and 2026-12-29, 34 and 35 from 2027-01-01, 36 from 2027-01-02.
 
 1. **Read 50 dice from one photo to make a mnemonic** ([`a47f837`](https://github.com/BenHyun/Kern/commit/a47f837258974f2afa1bae82064093e07ae9e01f))<br>
    Adds a camera button to the dice page. It reads only the top faces of dice that lie scattered or touch each other, and leaves out the dots on their sides. The numbers are shown on the photo, where each one can be corrected, removed or added; uncertain dice are orange. Rolls are used in the order they lie, never sorted by value, which would lose entropy.<br>
@@ -144,6 +145,9 @@ Oldest first. Commits 1 to 12 are from 2026-12-24, 13 and 14 from 2026-12-25, 15
 35. **USB backups: a typed file name, and the fingerprint inside** ([`25a82c0`](https://github.com/BenHyun/Kern/commit/25a82c098f22479e85e5cadd2fac9489d33938cc), on the `Guition_7_USB` branch)<br>
    **Save to USB Stick** always asks for the name of the file. The wallet's master fingerprint is saved with the words, inside the encryption, and is compared when they are loaded; with a passphrase it is that wallet's fingerprint. Files without one still load. Older Kern versions and other programs for the same encryption format do not read the words of the new files.<br>
    Main files: `main/qr/seedqr.c`, `main/pages/shared/usb_stick_page.c`, `main/pages/shared/kef_encrypt_page.c`
+36. **Erase a whole SD card** ([`7c39cb4`](https://github.com/BenHyun/Kern/commit/7c39cb4970a4c1aec2470e53312e9619b2a5b80f), on the `Guition_7_USB` branch)<br>
+   **Settings > Erase SD Card** clears everything on the card in the slot, whatever it is formatted with, after a blinking warning. The card's own erase command is used, and places all over the card are read back to see that they are blank. If they are not, the whole card is overwritten, which can take hours on a large card and can be stopped. The card is then formatted with FAT32. Flash cards keep spare areas that no device can reach, so only destroying a card is certain.<br>
+   Main files: `components/sd_card/src/sd_erase.c`, `components/sd_card/src/sd_card.c`, `main/pages/settings/erase_sd_page.c`
 
 ---
 
