@@ -355,6 +355,7 @@ set(APP_PAGE_SOURCES
     ${APP_PAGES_DIR}/settings/wallet_settings.c
     ${APP_PAGES_DIR}/settings/registered_descriptors.c
     ${APP_PAGES_DIR}/settings/firmware_update.c
+    ${APP_PAGES_DIR}/settings/erase_sd_page.c
     ${APP_PAGES_DIR}/settings/self_test_page.c
     # Shared pages
     ${APP_PAGES_DIR}/bip_flow/bip388.c
@@ -775,5 +776,20 @@ if(NOT APPLE)
         string(REPLACE "x" ";" panel_size ${panel})
         add_test(NAME usb_stick_${panel} COMMAND kern_sim_usb_stick ${panel_size})
         set_tests_properties(usb_stick_${panel} PROPERTIES TIMEOUT 120)
+    endforeach()
+
+    add_executable(kern_sim_erase_sd
+        tests/erase_sd.c
+        ../components/secure_memory/secure_memory.c
+        $<TARGET_OBJECTS:kern_sim_runtime>)
+    foreach(prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS LINK_LIBRARIES LINK_OPTIONS)
+        get_target_property(test_${prop} kern_simulator ${prop})
+        set_property(TARGET kern_sim_erase_sd PROPERTY ${prop} "${test_${prop}}")
+    endforeach()
+    target_compile_options(kern_sim_erase_sd PRIVATE -UNDEBUG)
+    foreach(panel 480x800 720x720 1024x600)
+        string(REPLACE "x" ";" panel_size ${panel})
+        add_test(NAME erase_sd_${panel} COMMAND kern_sim_erase_sd ${panel_size})
+        set_tests_properties(erase_sd_${panel} PROPERTIES TIMEOUT 60)
     endforeach()
 endif()

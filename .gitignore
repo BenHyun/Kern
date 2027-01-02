@@ -106,3 +106,4 @@ main/core/test/secret_alloc.o
 main/smartcard/test/test_smartcard
 main/usb_stick/test/test_usb_stick
 main/usb_stick/test/*.o
+components/sd_card/test/test_sd_erase

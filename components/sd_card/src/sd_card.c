@@ -1,4 +1,5 @@
 #include "sd_card.h"
+#include "sd_erase.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -7,8 +8,10 @@
 #include <sys/unistd.h>
 
 #include "driver/sdmmc_host.h"
+#include "esp_heap_caps.h"
 #include "esp_ldo_regulator.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -108,6 +111,9 @@ static void sd_card_clear_mount(void) {
   s_mounted = false;
 }
 
+static esp_err_t
+sd_card_mount(const esp_vfs_fat_sdmmc_mount_config_t *mount_config);
+
 esp_err_t sd_card_init(void) {
   /* Reuse a live mount; only a stale or absent one is (re)probed. A cached but
    * dead handle must be torn down first, or the mount below early-returns on
@@ -116,17 +122,21 @@ esp_err_t sd_card_init(void) {
     return ESP_OK;
   sd_card_clear_mount();
 
-  ESP_LOGI(TAG, "Initializing SD card");
-
-  esp_err_t ret = sd_card_enable_power();
-  if (ret != ESP_OK)
-    return ret;
-
   esp_vfs_fat_sdmmc_mount_config_t mount_config = {
       .format_if_mount_failed = false,
       .max_files = 5,
       .allocation_unit_size = 16 * 1024,
   };
+  return sd_card_mount(&mount_config);
+}
+
+static esp_err_t
+sd_card_mount(const esp_vfs_fat_sdmmc_mount_config_t *mount_config) {
+  ESP_LOGI(TAG, "Initializing SD card");
+
+  esp_err_t ret = sd_card_enable_power();
+  if (ret != ESP_OK)
+    return ret;
 
   sdmmc_host_t host = SDMMC_HOST_DEFAULT();
   host.slot = SDMMC_HOST_SLOT_0;
@@ -144,7 +154,7 @@ esp_err_t sd_card_init(void) {
     host.max_freq_khz =
         (attempt == 0) ? SDMMC_FREQ_HIGHSPEED : SDMMC_FREQ_DEFAULT;
     ret = esp_vfs_fat_sdmmc_mount(SD_CARD_MOUNT_POINT, &host, &slot_config,
-                                  &mount_config, &s_card);
+                                  mount_config, &s_card);
     if (ret == ESP_OK)
       break;
     s_card = NULL;
@@ -370,4 +380,124 @@ void sd_card_free_file_list(char **files, int count) {
   for (int i = 0; i < count; i++)
     free(files[i]);
   free(files);
+}
+
+/* The card without its file system, which may be one that FatFs cannot read.
+ * sd_card_close_raw() after use. */
+static esp_err_t sd_card_open_raw(sdmmc_card_t *card) {
+  sd_card_clear_mount();
+  esp_err_t ret = sd_card_enable_power();
+  if (ret != ESP_OK)
+    return ret;
+
+  sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+  host.slot = SDMMC_HOST_SLOT_0;
+  sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();
+  ret = sd_card_configure_slot(&slot_config);
+  if (ret != ESP_OK)
+    return ret;
+
+  for (int attempt = 0; attempt < SD_CARD_MOUNT_ATTEMPTS; attempt++) {
+    host.max_freq_khz =
+        (attempt == 0) ? SDMMC_FREQ_HIGHSPEED : SDMMC_FREQ_DEFAULT;
+    ret = sdmmc_host_init();
+    if (ret != ESP_OK)
+      return ret;
+    ret = sdmmc_host_init_slot(host.slot, &slot_config);
+    if (ret == ESP_OK)
+      ret = sdmmc_card_init(&host, card);
+    if (ret == ESP_OK)
+      return ESP_OK;
+    sdmmc_host_deinit();
+    vTaskDelay(pdMS_TO_TICKS(SD_CARD_RETRY_DELAY_MS));
+  }
+  ESP_LOGW(TAG, "No card: %s", esp_err_to_name(ret));
+  return ESP_ERR_NOT_FOUND;
+}
+
+static void sd_card_close_raw(sdmmc_card_t *card) {
+  sdmmc_card_deinit(card);
+  sdmmc_host_deinit();
+}
+
+static uint64_t sd_card_bytes(const sdmmc_card_t *card) {
+  return (uint64_t)card->csd.capacity * card->csd.sector_size;
+}
+
+esp_err_t sd_card_capacity(uint64_t *bytes_out) {
+  if (!bytes_out)
+    return ESP_ERR_INVALID_ARG;
+  sdmmc_card_t card;
+  esp_err_t ret = sd_card_open_raw(&card);
+  if (ret != ESP_OK)
+    return ret;
+  *bytes_out = sd_card_bytes(&card);
+  sd_card_close_raw(&card);
+  return ESP_OK;
+}
+
+static esp_err_t erase_read(void *ctx, void *data, uint32_t sector,
+                            uint32_t count) {
+  return sdmmc_read_sectors(ctx, data, sector, count);
+}
+
+static esp_err_t erase_write(void *ctx, const void *data, uint32_t sector,
+                             uint32_t count) {
+  return sdmmc_write_sectors(ctx, data, sector, count);
+}
+
+static esp_err_t erase_erase(void *ctx, uint32_t sector, uint32_t count) {
+  return sdmmc_erase_sectors(ctx, sector, count, SDMMC_ERASE_ARG);
+}
+
+#define ERASE_BUFFER_SECTORS 256
+
+esp_err_t sd_card_erase_all(sd_card_erase_progress_t *progress) {
+  if (!progress)
+    return ESP_ERR_INVALID_ARG;
+  progress->erased = false;
+
+  sdmmc_card_t card;
+  esp_err_t ret = sd_card_open_raw(&card);
+  if (ret != ESP_OK)
+    return ret;
+  uint64_t bytes = sd_card_bytes(&card);
+
+  /* In PSRAM, which the SD host reaches by DMA; internal RAM is short */
+  uint8_t *buffer =
+      heap_caps_aligned_alloc(128, ERASE_BUFFER_SECTORS * SD_ERASE_SECTOR,
+                              MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!buffer) {
+    ret = ESP_ERR_NO_MEM;
+  } else if (card.csd.sector_size != SD_ERASE_SECTOR) {
+    ret = ESP_ERR_NOT_SUPPORTED;
+  } else {
+    const sd_erase_card_t erase = {
+        .read = erase_read,
+        .write = erase_write,
+        .erase = erase_erase,
+        .ctx = &card,
+        .sectors = (uint32_t)card.csd.capacity,
+        .buffer = buffer,
+        .buffer_sectors = ERASE_BUFFER_SECTORS,
+        .seed = esp_random(),
+    };
+    ret = sd_erase_run(&erase, progress);
+  }
+  heap_caps_free(buffer);
+  sd_card_close_raw(&card);
+  if (ret != ESP_OK)
+    return ret;
+  progress->erased = true;
+
+  /* A blank card has no file system to mount, so it gets one. 16 KB clusters
+   * as on other cards, and the largest ones to keep the table of a big card
+   * small. */
+  progress->stage = SD_CARD_ERASE_FORMATTING;
+  esp_vfs_fat_sdmmc_mount_config_t mount_config = {
+      .format_if_mount_failed = true,
+      .max_files = 5,
+      .allocation_unit_size = bytes > (32ull << 30) ? 64 * 1024 : 16 * 1024,
+  };
+  return sd_card_mount(&mount_config);
 }

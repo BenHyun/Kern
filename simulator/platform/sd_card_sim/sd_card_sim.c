@@ -4,6 +4,7 @@
  */
 
 #include "sd_card.h"
+#include "sim_sdcard.h"
 #include "esp_log.h"
 
 #include <dirent.h>
@@ -250,4 +251,67 @@ void sd_card_free_file_list(char **files, int count) {
     if (!files) return;
     for (int i = 0; i < count; i++) free(files[i]);
     free(files);
+}
+
+static sim_sdcard_erase_t s_erase = SIM_SDCARD_ERASES;
+
+void sim_sdcard_set_erase(sim_sdcard_erase_t how) { s_erase = how; }
+
+esp_err_t sd_card_capacity(uint64_t *bytes_out) {
+    if (!bytes_out) return ESP_ERR_INVALID_ARG;
+    if (s_erase == SIM_SDCARD_ABSENT) return ESP_ERR_NOT_FOUND;
+    s_mounted = false;
+    *bytes_out = 31914983424ull;
+    return ESP_OK;
+}
+
+/* Deletes what is inside dir, and not what symbolic links point to. */
+static bool empty_dir(const char *dir) {
+    DIR *d = opendir(dir);
+    if (!d) return false;
+    bool ok = true;
+    struct dirent *entry;
+    while ((entry = readdir(d)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
+        char full[1280];
+        struct stat st;
+        int n = snprintf(full, sizeof(full), "%s/%s", dir, entry->d_name);
+        if (n < 0 || (size_t)n >= sizeof(full) || lstat(full, &st) != 0) {
+            ok = false;
+        } else if (S_ISDIR(st.st_mode)) {
+            ok = empty_dir(full) && rmdir(full) == 0 && ok;
+        } else {
+            ok = unlink(full) == 0 && ok;
+        }
+    }
+    closedir(d);
+    return ok;
+}
+
+static esp_err_t pretend(sd_card_erase_progress_t *progress, sd_card_erase_stage_t stage, int steps) {
+    progress->done = 0;
+    progress->total = (uint32_t)steps;
+    progress->stage = stage;
+    for (int i = 0; i < steps; i++) {
+        if (progress->cancel) return ESP_ERR_NOT_FINISHED;
+        usleep(5000);
+        progress->done = (uint32_t)i + 1;
+    }
+    return ESP_OK;
+}
+
+esp_err_t sd_card_erase_all(sd_card_erase_progress_t *progress) {
+    if (!progress) return ESP_ERR_INVALID_ARG;
+    progress->erased = false;
+    if (s_erase == SIM_SDCARD_ABSENT) return ESP_ERR_NOT_FOUND;
+    esp_err_t err = pretend(progress, SD_CARD_ERASE_ERASING, 20);
+    if (err == ESP_OK && s_erase != SIM_SDCARD_ERASES)
+        err = pretend(progress, SD_CARD_ERASE_OVERWRITING, 200);
+    if (err != ESP_OK) return err;
+    if (s_erase == SIM_SDCARD_FAILS) return ESP_FAIL;
+
+    if (!empty_dir(sdcard_root())) return ESP_FAIL;
+    progress->erased = true;
+    progress->stage = SD_CARD_ERASE_FORMATTING;
+    return sd_card_remount();
 }
